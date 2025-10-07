@@ -414,26 +414,138 @@
             Grid.Row="4"
             Margin="0,10,0,0"
             Padding="10"
-            Header="メッセージ送信（日本語→英語）">
+            Header="メッセージ送信">
             <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-                <TextBox
-                    Grid.Column="0"
-                    Height="30"
-                    Margin="0,0,10,0"
-                    VerticalAlignment="Center"
-                    Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}"
-                    ToolTip="日本語で入力してください。英語に翻訳されてゲーム内に送信されます。" />
-                <Button
-                    Grid.Column="1"
-                    Width="100"
-                    Height="30"
-                    Command="{Binding SendMessageCommand}"
-                    Content="送信" />
+                <!--  テキスト入力  -->
+                <Grid Grid.Row="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBox
+                        Grid.Column="0"
+                        Height="30"
+                        Margin="0,0,10,0"
+                        VerticalAlignment="Center"
+                        Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="日本語で入力してください。英語に翻訳されてゲーム内に送信されます。" />
+                    <Button
+                        Grid.Column="1"
+                        Width="100"
+                        Height="30"
+                        Command="{Binding SendMessageCommand}"
+                        Content="送信" />
+                </Grid>
+
+                <!--  音声入力  -->
+                <GroupBox
+                    Grid.Row="1"
+                    Margin="0,10,0,0"
+                    Padding="5"
+                    Header="🎤 音声入力">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <!--  マイクデバイス選択  -->
+                        <Grid Grid.Row="0" Margin="0,0,0,5">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock
+                                Grid.Column="0"
+                                Margin="0,0,5,0"
+                                VerticalAlignment="Center"
+                                Text="マイクデバイス:" />
+                            <ComboBox
+                                Grid.Column="1"
+                                Height="30"
+                                DisplayMemberPath="DeviceName"
+                                ItemsSource="{Binding AvailableAudioDevices}"
+                                SelectedValue="{Binding SelectedAudioDevice}"
+                                ToolTip="使用するマイクデバイスを選択してください" />
+                        </Grid>
+
+                        <!--  言語選択  -->
+                        <Grid Grid.Row="1" Margin="0,0,0,5">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock
+                                Grid.Column="0"
+                                Margin="0,0,5,0"
+                                VerticalAlignment="Center"
+                                Text="発話言語:" />
+                            <ComboBox
+                                Grid.Column="1"
+                                Height="30"
+                                Margin="0,0,10,0"
+                                DisplayMemberPath="DisplayName"
+                                ItemsSource="{Binding AvailableLanguages}"
+                                SelectedValue="{Binding VoiceInputLanguage}"
+                                SelectedValuePath="Code"
+                                ToolTip="マイクで話す言語を選択してください" />
+
+                            <TextBlock
+                                Grid.Column="2"
+                                Margin="0,0,5,0"
+                                VerticalAlignment="Center"
+                                Text="→ 翻訳先:" />
+                            <ComboBox
+                                Grid.Column="3"
+                                Height="30"
+                                DisplayMemberPath="DisplayName"
+                                ItemsSource="{Binding AvailableLanguages}"
+                                SelectedValue="{Binding VoiceTargetLanguage}"
+                                SelectedValuePath="Code"
+                                ToolTip="音声を翻訳する言語を選択してください" />
+                        </Grid>
+
+                        <!--  録音ボタン  -->
+                        <Grid Grid.Row="2">
+                            <Button
+                                Height="40"
+                                Background="#FF4CAF50"
+                                Command="{Binding StartVoiceRecordingCommand}"
+                                FontWeight="Bold"
+                                Foreground="White">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        FontSize="16"
+                                        Text="🎤 " />
+                                    <TextBlock VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="録音開始（話して2秒無音で自動送信）" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsRecording}" Value="True">
+                                                        <Setter Property="Text" Value="● 録音中... （話し終えて2秒待つと自動送信）" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </Grid>
+                </GroupBox>
             </Grid>
         </GroupBox>
     </Grid>

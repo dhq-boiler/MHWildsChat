@@ -5,6 +5,7 @@ using Prism.Commands;
 using Prism.Mvvm;
 using System;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Windows;
 using System.Windows.Input;
 
@@ -19,6 +20,7 @@ namespace MHWildsChat.ViewModels
         private readonly IKeyboardInputService _keyboardInputService;
         private readonly ISettingsService _settingsService;
         private readonly IVisionService _visionService;
+        private readonly IAudioTranscriptionService _audioTranscriptionService;
 
         private string _openAiApiKey = string.Empty;
         private string _processStatus = "プロセス未検出";
@@ -34,6 +36,10 @@ namespace MHWildsChat.ViewModels
         private bool _translateSameLanguage = false; // 同じ言語も翻訳するかどうか
         private bool _showOverlay = false; // オーバーレイ表示ON/OFF
         private ChatOverlayWindow? _overlayWindow;
+        private bool _isRecording = false; // 音声録音中かどうか
+        private string _voiceInputLanguage = "Japanese"; // 音声入力の言語
+        private string _voiceTargetLanguage = "English"; // 音声翻訳先の言語
+        private AudioDeviceInfo? _selectedAudioDevice; // 選択されたオーディオデバイス
 
         // 利用可能なモデルのリスト
         public ObservableCollection<VisionModelInfo> AvailableModels { get; } = new ObservableCollection<VisionModelInfo>
@@ -58,6 +64,9 @@ namespace MHWildsChat.ViewModels
             new LanguageInfo { Code = "Russian", DisplayName = "ロシア語 (Russian)" }
         };
 
+        // 利用可能なオーディオデバイスのリスト
+        public ObservableCollection<AudioDeviceInfo> AvailableAudioDevices { get; } = new ObservableCollection<AudioDeviceInfo>();
+
         public MainWindowViewModel(
             IProcessService processService,
             IScreenCaptureService screenCaptureService,
@@ -65,7 +74,8 @@ namespace MHWildsChat.ViewModels
             IChatMonitorService chatMonitorService,
             IKeyboardInputService keyboardInputService,
             ISettingsService settingsService,
-            IVisionService visionService)
+            IVisionService visionService,
+            IAudioTranscriptionService audioTranscriptionService)
         {
             _processService = processService;
             _screenCaptureService = screenCaptureService;
@@ -74,10 +84,12 @@ namespace MHWildsChat.ViewModels
             _keyboardInputService = keyboardInputService;
             _settingsService = settingsService;
             _visionService = visionService;
+            _audioTranscriptionService = audioTranscriptionService;
 
             ChatMessages = new ObservableCollection<ChatMessage>();
 
             _chatMonitorService.ChatDetected += OnChatDetected;
+            _audioTranscriptionService.AutoTranscriptionCompleted += OnAutoTranscriptionCompleted;
 
             FindProcessCommand = new DelegateCommand(FindProcess);
             SaveApiKeyCommand = new DelegateCommand(SaveApiKey, CanSaveApiKey)
@@ -90,6 +102,8 @@ namespace MHWildsChat.ViewModels
             SendMessageCommand = new DelegateCommand(SendMessage, CanSendMessage)
                 .ObservesProperty(() => InputText);
             SelectRegionCommand = new DelegateCommand(SelectRegion);
+            StartVoiceRecordingCommand = new DelegateCommand(StartVoiceRecording, CanStartVoiceRecording)
+                .ObservesProperty(() => IsRecording);
 
             // 設定を読み込み
             LoadSettings();
@@ -199,6 +213,38 @@ namespace MHWildsChat.ViewModels
             }
         }
 
+        public bool IsRecording
+        {
+            get => _isRecording;
+            set => SetProperty(ref _isRecording, value);
+        }
+
+        public string VoiceInputLanguage
+        {
+            get => _voiceInputLanguage;
+            set => SetProperty(ref _voiceInputLanguage, value);
+        }
+
+        public string VoiceTargetLanguage
+        {
+            get => _voiceTargetLanguage;
+            set => SetProperty(ref _voiceTargetLanguage, value);
+        }
+
+        public AudioDeviceInfo? SelectedAudioDevice
+        {
+            get => _selectedAudioDevice;
+            set
+            {
+                if (SetProperty(ref _selectedAudioDevice, value) && value != null)
+                {
+                    // デバイス変更時にサービスに設定
+                    _audioTranscriptionService.SetAudioDevice(value.DeviceNumber);
+                    System.Diagnostics.Debug.WriteLine($"オーディオデバイスを変更: {value.DeviceName}");
+                }
+            }
+        }
+
         public ICommand FindProcessCommand { get; }
         public ICommand SaveApiKeyCommand { get; }
         public ICommand StartCaptureCommand { get; }
@@ -206,6 +252,7 @@ namespace MHWildsChat.ViewModels
         public ICommand TestCaptureCommand { get; }
         public ICommand SendMessageCommand { get; }
         public ICommand SelectRegionCommand { get; }
+        public ICommand StartVoiceRecordingCommand { get; }
 
         private void LoadSettings()
         {
@@ -218,6 +265,8 @@ namespace MHWildsChat.ViewModels
                 SelectedUserLanguage = settings.UserLanguage ?? "Japanese";
                 TranslateSameLanguage = settings.TranslateSameLanguage;
                 ShowOverlay = settings.ShowOverlay;
+                VoiceInputLanguage = settings.VoiceInputLanguage ?? "Japanese";
+                VoiceTargetLanguage = settings.VoiceTargetLanguage ?? "English";
                 CaptureX = settings.CaptureX;
                 CaptureY = settings.CaptureY;
                 CaptureWidth = settings.CaptureWidth > 0 ? settings.CaptureWidth : 400;
@@ -242,6 +291,14 @@ namespace MHWildsChat.ViewModels
                 if (_translationService is OpenAiTranslationService translationService)
                 {
                     translationService.Initialize(OpenAiApiKey);
+                }
+
+                if (_audioTranscriptionService is OpenAiAudioTranscriptionService audioService)
+                {
+                    audioService.Initialize(OpenAiApiKey);
+                    
+                    // オーディオデバイス一覧を取得
+                    LoadAudioDevices();
                 }
 
                 ReinitializeVisionService();
@@ -319,6 +376,9 @@ namespace MHWildsChat.ViewModels
             {
                 ProcessId = process.Id;
                 ProcessStatus = $"MonsterHunterWilds.exe 検出 (PID: {process.Id})";
+                
+                // ゲームウィンドウハンドルをキーボード入力サービスに設定
+                _keyboardInputService.SetGameWindowHandle(process.MainWindowHandle);
             }
             else
             {
@@ -346,6 +406,9 @@ namespace MHWildsChat.ViewModels
                     UserLanguage = SelectedUserLanguage,
                     TranslateSameLanguage = TranslateSameLanguage,
                     ShowOverlay = ShowOverlay,
+                    VoiceInputLanguage = VoiceInputLanguage,
+                    VoiceTargetLanguage = VoiceTargetLanguage,
+                    SelectedAudioDeviceNumber = SelectedAudioDevice?.DeviceNumber ?? 0,
                     CaptureX = CaptureX,
                     CaptureY = CaptureY,
                     CaptureWidth = CaptureWidth,
@@ -394,6 +457,9 @@ namespace MHWildsChat.ViewModels
                 settings.UserLanguage = SelectedUserLanguage;
                 settings.TranslateSameLanguage = TranslateSameLanguage;
                 settings.ShowOverlay = ShowOverlay;
+                settings.VoiceInputLanguage = VoiceInputLanguage;
+                settings.VoiceTargetLanguage = VoiceTargetLanguage;
+                settings.SelectedAudioDeviceNumber = SelectedAudioDevice?.DeviceNumber ?? 0;
                 _settingsService.SaveSettings(settings);
             }
             catch (Exception ex)
@@ -439,21 +505,18 @@ namespace MHWildsChat.ViewModels
                 // 日本語を英語に翻訳
                 var translatedText = await _translationService.TranslateToEnglishAsync(InputText);
 
-                // ゲーム内チャットに送信
-                _keyboardInputService.SendText(translatedText);
-                await Task.Delay(100);
-                _keyboardInputService.PressEnter();
+                Clipboard.SetText(translatedText);
 
-                // チャットリストに追加
-                var message = new ChatMessage
+                // オーバーレイウィンドウの左下隅に「クリップボードにコピーしました：（translatedText）」を表示する
+                if (_overlayWindow != null && _overlayWindow.IsVisible)
                 {
-                    OriginalText = InputText,
-                    TranslatedText = translatedText,
-                    Timestamp = DateTime.Now,
-                    IsFromGame = false
-                };
+                    _overlayWindow.ShowNotification($"クリップボードにコピーしました:\n{translatedText}");
+                }
+                else
+                {
+                    MessageBox.Show($"クリップボードにコピーしました:\n{translatedText}", "通知", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
 
-                ChatMessages.Insert(0, message);
                 InputText = string.Empty;
             }
             catch (Exception ex)
@@ -556,6 +619,137 @@ namespace MHWildsChat.ViewModels
                         }
                     }
                 }
+            }
+        }
+
+        // 音声録音メソッド
+        private bool CanStartVoiceRecording()
+        {
+            return !IsRecording && !string.IsNullOrWhiteSpace(OpenAiApiKey);
+        }
+
+        private void StartVoiceRecording()
+        {
+            try
+            {
+                _audioTranscriptionService.StartRecording(VoiceInputLanguage, VoiceTargetLanguage);
+                IsRecording = true;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"録音開始エラー: {ex.Message}", "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private async void StopVoiceRecording()
+        {
+            try
+            {
+                IsRecording = false;
+                
+                // 録音を停止して音声認識・翻訳
+                var (originalText, translatedText) = await _audioTranscriptionService.StopRecordingAndTranscribeAsync(
+                    VoiceInputLanguage, 
+                    VoiceTargetLanguage);
+
+                if (string.IsNullOrWhiteSpace(translatedText))
+                {
+                    MessageBox.Show("音声が認識できませんでした", "情報", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                // ゲーム内チャットに送信
+                await SendTranscribedTextAsync(originalText, translatedText);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"音声認識エラー: {ex.Message}", "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// 自動停止時の音声認識完了イベントハンドラ
+        /// </summary>
+        private async void OnAutoTranscriptionCompleted(object? sender, (string OriginalText, string TranslatedText) result)
+        {
+            await Application.Current.Dispatcher.InvokeAsync(async () =>
+            {
+                try
+                {
+                    IsRecording = false;
+                    await SendTranscribedTextAsync(result.OriginalText, result.TranslatedText);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"自動送信エラー: {ex.Message}", "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            });
+        }
+
+        /// <summary>
+        /// 音声認識されたテキストをゲーム内チャットに送信
+        /// </summary>
+        private async Task SendTranscribedTextAsync(string originalText, string translatedText)
+        {
+            System.Diagnostics.Debug.WriteLine($"音声入力送信開始: {translatedText}");
+            
+            try
+            {
+                Clipboard.SetText(translatedText);
+
+                // オーバーレイウィンドウの左下隅に「クリップボードにコピーしました：（translatedText）」を表示する
+                if (_overlayWindow != null && _overlayWindow.IsVisible)
+                {
+                    _overlayWindow.ShowNotification($"🎤 音声入力 - クリップボードにコピーしました:\n{translatedText}");
+                }
+                else
+                {
+                    MessageBox.Show($"🎤 音声入力\nクリップボードにコピーしました:\n{translatedText}", "通知", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                
+                System.Diagnostics.Debug.WriteLine($"音声入力送信完了");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"音声入力送信エラー: {ex.Message}");
+                MessageBox.Show($"ゲーム内チャット送信エラー: {ex.Message}", "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>
+        /// オーディオデバイス一覧を読み込み
+        /// </summary>
+        private void LoadAudioDevices()
+        {
+            try
+            {
+                AvailableAudioDevices.Clear();
+                var devices = _audioTranscriptionService.GetAvailableAudioDevices();
+                
+                foreach (var device in devices)
+                {
+                    AvailableAudioDevices.Add(device);
+                }
+
+                // 保存されたデバイスを復元、または最初のデバイスを選択
+                var settings = _settingsService.LoadSettings();
+                var savedDeviceNumber = settings.SelectedAudioDeviceNumber;
+                
+                var savedDevice = AvailableAudioDevices.FirstOrDefault(d => d.DeviceNumber == savedDeviceNumber);
+                if (savedDevice != null)
+                {
+                    SelectedAudioDevice = savedDevice;
+                }
+                else if (AvailableAudioDevices.Count > 0)
+                {
+                    SelectedAudioDevice = AvailableAudioDevices[0];
+                }
+
+                System.Diagnostics.Debug.WriteLine($"オーディオデバイスを{devices.Count}個検出しました");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"オーディオデバイスの読み込みエラー: {ex.Message}");
             }
         }
     }

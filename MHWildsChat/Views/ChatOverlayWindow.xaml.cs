@@ -164,6 +164,44 @@ namespace MHWildsChat.Views
             });
         }
 
+        /// <summary>
+        /// 画面左下に通知メッセージを表示
+        /// </summary>
+        public void ShowNotification(string message)
+        {
+            Application.Current.Dispatcher.Invoke(() =>
+            {
+                // 画面左下に配置（ActualWidthとActualHeightを使用）
+                var notificationX = 20.0; // 左端から20px
+                var notificationY = this.ActualHeight - 80.0; // 下端から80px上
+
+                var overlayMessage = new OverlayMessage
+                {
+                    OriginalText = message,
+                    TranslatedText = "", // 通知メッセージは翻訳テキストを使用しない
+                    X = notificationX,
+                    Y = notificationY,
+                    TextWidth = 400,
+                    TextHeight = 50,
+                    CreatedAt = DateTime.Now
+                };
+
+                OverlayMessages.Add(overlayMessage);
+
+                // 通知メッセージは5秒後に自動削除されるようにタイマーで管理
+                var timer = new DispatcherTimer
+                {
+                    Interval = TimeSpan.FromSeconds(5)
+                };
+                timer.Tick += (s, e) =>
+                {
+                    OverlayMessages.Remove(overlayMessage);
+                    timer.Stop();
+                };
+                timer.Start();
+            });
+        }
+
         protected override void OnClosed(EventArgs e)
         {
             _cleanupTimer?.Stop();
