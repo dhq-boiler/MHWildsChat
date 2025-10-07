@@ -1,0 +1,8 @@
+﻿<prism:PrismApplicationBase
+    x:Class="MHWildsChat.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:MHWildsChat"
+    xmlns:prism="clr-namespace:Prism;assembly=Prism.Wpf">
+    <prism:PrismApplicationBase.Resources />
+</prism:PrismApplicationBase>
