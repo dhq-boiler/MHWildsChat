@@ -17,7 +17,6 @@ namespace MHWildsChat.ViewModels
         private readonly IScreenCaptureService _screenCaptureService;
         private readonly ITranslationService _translationService;
         private readonly IChatMonitorService _chatMonitorService;
-        private readonly IKeyboardInputService _keyboardInputService;
         private readonly ISettingsService _settingsService;
         private readonly IVisionService _visionService;
         private readonly IAudioTranscriptionService _audioTranscriptionService;
@@ -72,7 +71,6 @@ namespace MHWildsChat.ViewModels
             IScreenCaptureService screenCaptureService,
             ITranslationService translationService,
             IChatMonitorService chatMonitorService,
-            IKeyboardInputService keyboardInputService,
             ISettingsService settingsService,
             IVisionService visionService,
             IAudioTranscriptionService audioTranscriptionService)
@@ -81,7 +79,6 @@ namespace MHWildsChat.ViewModels
             _screenCaptureService = screenCaptureService;
             _translationService = translationService;
             _chatMonitorService = chatMonitorService;
-            _keyboardInputService = keyboardInputService;
             _settingsService = settingsService;
             _visionService = visionService;
             _audioTranscriptionService = audioTranscriptionService;
@@ -376,9 +373,6 @@ namespace MHWildsChat.ViewModels
             {
                 ProcessId = process.Id;
                 ProcessStatus = $"MonsterHunterWilds.exe 検出 (PID: {process.Id})";
-                
-                // ゲームウィンドウハンドルをキーボード入力サービスに設定
-                _keyboardInputService.SetGameWindowHandle(process.MainWindowHandle);
             }
             else
             {

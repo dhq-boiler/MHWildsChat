@@ -28,7 +28,6 @@ namespace MHWildsChat
             containerRegistry.RegisterSingleton<ITranslationService, OpenAiTranslationService>();
             containerRegistry.RegisterSingleton<IVisionService, OpenAiVisionService>();
             containerRegistry.RegisterSingleton<IChatMonitorService, ChatMonitorService>();
-            containerRegistry.RegisterSingleton<IKeyboardInputService, KeyboardInputService>();
             containerRegistry.RegisterSingleton<IAudioTranscriptionService, OpenAiAudioTranscriptionService>();
 
             // Views and ViewModels
