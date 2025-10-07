@@ -21,8 +21,6 @@ namespace MHWildsChat.ViewModels
         private readonly IProcessService _processService;
         private readonly IScreenCaptureService _screenCaptureService;
         private readonly ITranslationService _translationService;
-        private readonly IOcrService _ocrService;
-        private readonly ISpeechService _speechService;
         private readonly IChatMonitorService _chatMonitorService;
         private readonly IKeyboardInputService _keyboardInputService;
         private readonly ISettingsService _settingsService;
@@ -37,7 +35,6 @@ namespace MHWildsChat.ViewModels
         private int _captureHeight = 600;
         private bool _isCapturing;
         private string _inputText = string.Empty;
-        private bool _useVisionApi = true;
         private string _selectedVisionModel = "gpt-4o-mini";
         private string _selectedUserLanguage = "Japanese";
         private bool _translateSameLanguage = false; // 同じ言語も翻訳するかどうか
@@ -69,8 +66,6 @@ namespace MHWildsChat.ViewModels
             IProcessService processService,
             IScreenCaptureService screenCaptureService,
             ITranslationService translationService,
-            IOcrService ocrService,
-            ISpeechService speechService,
             IChatMonitorService chatMonitorService,
             IKeyboardInputService keyboardInputService,
             ISettingsService settingsService,
@@ -79,8 +74,6 @@ namespace MHWildsChat.ViewModels
             _processService = processService;
             _screenCaptureService = screenCaptureService;
             _translationService = translationService;
-            _ocrService = ocrService;
-            _speechService = speechService;
             _chatMonitorService = chatMonitorService;
             _keyboardInputService = keyboardInputService;
             _settingsService = settingsService;
@@ -162,12 +155,6 @@ namespace MHWildsChat.ViewModels
             set => SetProperty(ref _inputText, value);
         }
 
-        public bool UseVisionApi
-        {
-            get => _useVisionApi;
-            set => SetProperty(ref _useVisionApi, value);
-        }
-
         public string SelectedVisionModel
         {
             get => _selectedVisionModel;
@@ -238,11 +225,6 @@ namespace MHWildsChat.ViewModels
                 if (_translationService is OpenAiTranslationService translationService)
                 {
                     translationService.Initialize(OpenAiApiKey);
-                }
-
-                if (_speechService is OpenAiSpeechService speechService)
-                {
-                    speechService.Initialize(OpenAiApiKey);
                 }
 
                 ReinitializeVisionService();
@@ -339,7 +321,7 @@ namespace MHWildsChat.ViewModels
         private void StartCapture()
         {
             IsCapturing = true;
-            _chatMonitorService.Start(CaptureX, CaptureY, CaptureWidth, CaptureHeight, 2000, UseVisionApi, SelectedUserLanguage, TranslateSameLanguage);
+            _chatMonitorService.Start(CaptureX, CaptureY, CaptureWidth, CaptureHeight, 2000, true, SelectedUserLanguage, TranslateSameLanguage);
             
             // キャプチャ設定を保存
             SaveCaptureSettings();
@@ -378,19 +360,9 @@ namespace MHWildsChat.ViewModels
                 var bitmap = _screenCaptureService.CaptureRegion(CaptureX, CaptureY, CaptureWidth, CaptureHeight);
                 if (bitmap is not null)
                 {
-                    string resultText;
-                    if (UseVisionApi)
-                    {
-                        // Vision APIでテキスト認識と翻訳
-                        var result = await _visionService.RecognizeAndTranslateChatAsync(bitmap, SelectedUserLanguage, TranslateSameLanguage);
-                        resultText = $"【使用モデル】\n{SelectedVisionModel}\n\n【検出言語】\n{result.DetectedLanguage}\n\n【原文】\n{result.OriginalText}\n\n【{SelectedUserLanguage}翻訳】\n{result.TranslatedText}\n\n【同言語翻訳】\n{(TranslateSameLanguage ? "有効" : "無効")}";
-                    }
-                    else
-                    {
-                        // Tesseract OCRでテキスト認識のみ
-                        var text = await _ocrService.RecognizeTextAsync(bitmap);
-                        resultText = $"【検出されたテキスト】\n{text}";
-                    }
+                    // Vision APIでテキスト認識と翻訳
+                    var result = await _visionService.RecognizeAndTranslateChatAsync(bitmap, SelectedUserLanguage, TranslateSameLanguage);
+                    var resultText = $"【使用モデル】\n{SelectedVisionModel}\n\n【検出言語】\n{result.DetectedLanguage}\n\n【原文】\n{result.OriginalText}\n\n【{SelectedUserLanguage}翻訳】\n{result.TranslatedText}\n\n【同言語翻訳】\n{(TranslateSameLanguage ? "有効" : "無効")}";
                     
                     MessageBox.Show(resultText, "テストキャプチャ", MessageBoxButton.OK, MessageBoxImage.Information);
                     bitmap.Dispose();

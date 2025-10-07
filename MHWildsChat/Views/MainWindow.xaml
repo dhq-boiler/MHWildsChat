@@ -211,7 +211,6 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <!--  領域選択ボタン  -->
@@ -225,26 +224,10 @@
                     FontSize="14"
                     FontWeight="Bold"
                     Foreground="White"
-                    ToolTip="画面全体に透過オーバーレイを表示し、マウスドラッグでチャット領域を選択します" />
-
-                <!--  OCR方式選択  -->
-                <CheckBox
-                    Grid.Row="1"
-                    Margin="0,0,0,10"
-                    IsChecked="{Binding UseVisionApi}"
-                    ToolTip="Vision APIは高精度ですが、APIコストが高くなります">
-                    <TextBlock>
-                        <Run FontWeight="Bold" Text="🤖 OpenAI Vision API を使用（推奨・高精度）" />
-                        <LineBreak />
-                        <Run
-                            FontSize="10"
-                            Foreground="Gray"
-                            Text="※ チェックを外すとTesseract OCRを使用します（低コスト・低精度）" />
-                    </TextBlock>
-                </CheckBox>
+                    ToolTip="ゲームウィンドウ上でマウスドラッグしてチャット領域を選択します" />
 
                 <!--  座標入力  -->
-                <Grid Grid.Row="2">
+                <Grid Grid.Row="1">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="100" />
@@ -296,7 +279,7 @@
 
                 <!--  操作ボタン  -->
                 <StackPanel
-                    Grid.Row="3"
+                    Grid.Row="2"
                     Margin="0,10,0,0"
                     Orientation="Horizontal">
                     <Button

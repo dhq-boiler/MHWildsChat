@@ -15,8 +15,6 @@ namespace MHWildsChat.Services
     public class ChatMonitorService : IChatMonitorService
     {
         private readonly IScreenCaptureService _captureService;
-        private readonly IOcrService _ocrService;
-        private readonly ITranslationService _translationService;
         private readonly IVisionService _visionService;
         private System.Timers.Timer? _timer;
         private string _lastDetectedText = string.Empty;
@@ -35,13 +33,9 @@ namespace MHWildsChat.Services
 
         public ChatMonitorService(
             IScreenCaptureService captureService,
-            IOcrService ocrService,
-            ITranslationService translationService,
             IVisionService visionService)
         {
             _captureService = captureService;
-            _ocrService = ocrService;
-            _translationService = translationService;
             _visionService = visionService;
         }
 
@@ -87,38 +81,22 @@ namespace MHWildsChat.Services
                     string translatedText;
                     string detectedLanguage = string.Empty;
 
-                    if (_useVision)
+                    // Vision APIで直接認識・翻訳（1回の呼び出しで両方取得）
+                    var result = await _visionService.RecognizeAndTranslateChatAsync(bitmap, _targetLanguage, _translateSameLanguage);
+                    
+                    // 空の応答は無視
+                    if (string.IsNullOrWhiteSpace(result.OriginalText) && 
+                        string.IsNullOrWhiteSpace(result.TranslatedText))
                     {
-                        // Vision APIで直接認識・翻訳（1回の呼び出しで両方取得）
-                        var result = await _visionService.RecognizeAndTranslateChatAsync(bitmap, _targetLanguage, _translateSameLanguage);
-                        
-                        // 空の応答は無視
-                        if (string.IsNullOrWhiteSpace(result.OriginalText) && 
-                            string.IsNullOrWhiteSpace(result.TranslatedText))
-                        {
-                            System.Diagnostics.Debug.WriteLine("Vision API: 新しいメッセージなし");
-                            return;
-                        }
-                        
-                        detectedText = result.OriginalText;
-                        translatedText = result.TranslatedText;
-                        detectedLanguage = result.DetectedLanguage;
-                        
-                        System.Diagnostics.Debug.WriteLine($"Vision API検出: [{detectedLanguage}] [{detectedText}] -> [{translatedText}]");
+                        System.Diagnostics.Debug.WriteLine("Vision API: 新しいメッセージなし");
+                        return;
                     }
-                    else
-                    {
-                        // 従来のOCR + 翻訳
-                        detectedText = await _ocrService.RecognizeTextAsync(bitmap);
-                        
-                        if (string.IsNullOrWhiteSpace(detectedText))
-                            return;
-                        
-                        // 英語以外は翻訳しない（OCRモードでは英語→日本語のみ対応）
-                        translatedText = await _translationService.TranslateToJapaneseAsync(detectedText);
-                        
-                        System.Diagnostics.Debug.WriteLine($"OCR検出: [{detectedText}] -> [{translatedText}]");
-                    }
+                    
+                    detectedText = result.OriginalText;
+                    translatedText = result.TranslatedText;
+                    detectedLanguage = result.DetectedLanguage;
+                    
+                    System.Diagnostics.Debug.WriteLine($"Vision API検出: [{detectedLanguage}] [{detectedText}] -> [{translatedText}]");
                     
                     // 正規化（空白、改行を統一）
                     var normalizedDetected = NormalizeText(detectedText);
