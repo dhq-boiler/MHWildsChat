@@ -11,6 +11,10 @@ namespace MHWildsChat.Services
         public string OriginalText { get; set; } = string.Empty;
         public string TranslatedText { get; set; } = string.Empty;
         public string DetectedLanguage { get; set; } = string.Empty; // 検出された言語
+        public int TextX { get; set; } = 0; // テキストのX座標（相対）
+        public int TextY { get; set; } = 0; // テキストのY座標（相対）
+        public int TextWidth { get; set; } = 0; // テキストの幅
+        public int TextHeight { get; set; } = 0; // テキストの高さ
     }
 
     public interface IVisionService
@@ -35,14 +39,20 @@ namespace MHWildsChat.Services
 
             try
             {
+                System.Diagnostics.Debug.WriteLine($"=== Vision API呼び出し ===");
+                System.Diagnostics.Debug.WriteLine($"targetLanguage: {targetLanguage}");
+                System.Diagnostics.Debug.WriteLine($"translateSameLanguage: {translateSameLanguage}");
+
                 // BitmapをBase64エンコード
                 using var memoryStream = new MemoryStream();
                 image.Save(memoryStream, ImageFormat.Png);
                 byte[] imageBytes = memoryStream.ToArray();
 
                 var translationInstruction = translateSameLanguage
-                    ? $"Always translate to {targetLanguage}, even if the message is already in {targetLanguage}"
-                    : $"If the detected language is NOT {targetLanguage}, translate it to {targetLanguage}. If it IS {targetLanguage}, keep the translation same as original";
+                    ? $"Always translate to {targetLanguage}, even if the message is already in {targetLanguage}."
+                    : $"IMPORTANT: If the detected language IS {targetLanguage}, return EMPTY strings for both original and translated (because we only want to translate OTHER languages to {targetLanguage}). Only process and translate messages that are NOT in {targetLanguage}.";
+
+                System.Diagnostics.Debug.WriteLine($"Translation Instruction: {translationInstruction}");
 
                 // Vision APIでテキストを認識・翻訳
                 var messages = new List<ChatMessage>
@@ -51,38 +61,67 @@ namespace MHWildsChat.Services
 
 TASK:
 1. Carefully examine the game chat screenshot
-2. Identify ONLY the most recent/newest chat message (usually at the bottom of the chat area)
+2. Identify ONLY the most recent/newest PLAYER chat message (NOT system messages, NOT notifications)
 3. Detect the language of that message
-4. Extract the original text
-5. {translationInstruction}
-6. Return the original text, translation, and detected language in the specified format
+4. **CRITICAL**: {translationInstruction}
+5. Extract the original text (only if it's not in {targetLanguage} when translateSameLanguage is false)
+6. Carefully measure the position of the text in the image
+7. Return the original text, translation, detected language, and exact position in the specified format
 
 CRITICAL RULES:
-- Extract ONLY the most recent/latest chat message
+- Extract ONLY PLAYER chat messages (messages from actual players)
+- IGNORE system messages like: skill activations, item notifications, quest notifications, etc.
+- IGNORE messages containing: スキル, 発動, 効果が切れ, セール, 補給所, ターゲット, 達成, 食事, クエスト, 受注, 参加待機, ×1, 上鱗, etc.
+- Extract ONLY the most recent/latest PLAYER chat message
 - Ignore older messages that may be visible in the screenshot
 - Do NOT process the same message multiple times
 - If the screenshot appears identical to a previous one, return empty strings
-- If no new chat message is visible, return empty strings
-- Do NOT include timestamps, usernames, or UI elements
+- If no new PLAYER chat message is visible, return empty strings
+- If translateSameLanguage is FALSE and the message is in {targetLanguage}, return empty strings
+- Do NOT include timestamps, usernames, or UI elements in the text
 - Do NOT include phrases like 'newest message:', 'latest:', etc.
 - Always detect the language accurately (English, Japanese, Chinese, Korean, Spanish, French, German, etc.)
+- You MUST provide the approximate position of the chat text as percentages
+
+POSITION MEASUREMENT:
+- Carefully observe where the newest chat text is located in the image
+- The chat UI in Monster Hunter Wilds typically shows messages aligned to the RIGHT side
+- Measure from the LEFT edge of the image (0.0 = far left, 1.0 = far right)
+- x: horizontal position of the LEFT edge of the text bounding box
+- y: vertical position from top edge (0.0 = top, 1.0 = bottom)
+- width: approximate width of the text (0.0 to 1.0)
+- height: approximate height of the text (typically 0.03 to 0.1)
+- IMPORTANT: If text appears on the right side of the image, x should be a HIGH value (e.g., 0.6-0.9), NOT a low value
+- パーセンテージをピクセルに変換
+- TextX、TextY、TextWidth、TextHeightはそれぞれ画像の幅と高さに基づいて計算される
 
 OUTPUT FORMAT (STRICT JSON):
 {{
-  ""original"": ""exact text from the newest message in its original language"",
-  ""translated"": ""{targetLanguage} translation"",
-  ""detectedLanguage"": ""name of detected language (e.g., English, Japanese, Chinese, Korean, Spanish, etc.)""
+  ""original"": ""exact text from the newest PLAYER message in its original language (or empty if should be ignored)"",
+  ""translated"": ""{targetLanguage} translation (or empty if should be ignored)"",
+  ""detectedLanguage"": ""name of detected language (e.g., English, Japanese, Chinese, Korean, Spanish, etc.)"",
+  ""position"": {{
+    ""x"": 0.05,
+    ""y"": 0.85,
+    ""width"": 0.4,
+    ""height"": 0.05
+  }}
 }}
 
-If no new message is detected, return:
+If no PLAYER chat message is detected, OR if the message should be ignored, return:
 {{
   ""original"": """",
   ""translated"": """",
   ""detectedLanguage"": """",
-  ""probability"": 0.0
+  ""position"": {{
+    ""x"": 0,
+    ""y"": 0,
+    ""width"": 0,
+    ""height"": 0
+  }}
 }}"),
                     new UserChatMessage(
-                        ChatMessageContentPart.CreateTextPart($"Extract and translate the newest chat message to {targetLanguage}. Return JSON format."),
+                        ChatMessageContentPart.CreateTextPart($"Extract and translate the newest PLAYER chat message to {targetLanguage}. translateSameLanguage={translateSameLanguage}. Return JSON format with EXACT position information."),
                         ChatMessageContentPart.CreateImagePart(new BinaryData(imageBytes), "image/png")
                     )
                 };
@@ -91,7 +130,7 @@ If no new message is detected, return:
                 var jsonResponse = response.Value.Content[0].Text.Trim();
                 
                 // JSONから抽出
-                return ParseJsonResponse(jsonResponse);
+                return ParseJsonResponse(jsonResponse, image.Width, image.Height);
             }
             catch (Exception ex)
             {
@@ -100,7 +139,7 @@ If no new message is detected, return:
             }
         }
 
-        private ChatRecognitionResult ParseJsonResponse(string jsonResponse)
+        private ChatRecognitionResult ParseJsonResponse(string jsonResponse, int imageWidth, int imageHeight)
         {
             try
             {
@@ -109,6 +148,8 @@ If no new message is detected, return:
                     .Replace("```json", "")
                     .Replace("```", "")
                     .Trim();
+
+                System.Diagnostics.Debug.WriteLine($"Vision API Response: {jsonResponse}");
 
                 // System.Text.Jsonで解析
                 var jsonDoc = System.Text.Json.JsonDocument.Parse(jsonResponse);
@@ -124,6 +165,30 @@ If no new message is detected, return:
                     detectedLanguage = langElement.GetString() ?? string.Empty;
                 }
 
+                // 位置情報を取得
+                int textX = 0, textY = 0, textWidth = 0, textHeight = 0;
+                if (root.TryGetProperty("position", out var posElement))
+                {
+                    var x = posElement.GetProperty("x").GetDouble();
+                    var y = posElement.GetProperty("y").GetDouble();
+                    var width = posElement.GetProperty("width").GetDouble();
+                    var height = posElement.GetProperty("height").GetDouble();
+
+                    System.Diagnostics.Debug.WriteLine($"位置情報(パーセント): x={x}, y={y}, width={width}, height={height}");
+
+                    // パーセンテージをピクセルに変換
+                    textX = (int)(x * imageWidth);
+                    textY = (int)(y * imageHeight);
+                    textWidth = (int)(width * imageWidth);
+                    textHeight = (int)(height * imageHeight);
+
+                    System.Diagnostics.Debug.WriteLine($"位置情報(ピクセル): TextX={textX}, TextY={textY}, TextWidth={textWidth}, TextHeight={textHeight} (画像サイズ: {imageWidth}x{imageHeight})");
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine("警告: 位置情報が含まれていません");
+                }
+
                 // 空の応答や「no new message」などを除外
                 if (string.IsNullOrWhiteSpace(original) || 
                     original.Contains("no new", StringComparison.OrdinalIgnoreCase) ||
@@ -136,7 +201,11 @@ If no new message is detected, return:
                 {
                     OriginalText = original.Trim(),
                     TranslatedText = translated.Trim(),
-                    DetectedLanguage = detectedLanguage.Trim()
+                    DetectedLanguage = detectedLanguage.Trim(),
+                    TextX = textX,
+                    TextY = textY,
+                    TextWidth = textWidth,
+                    TextHeight = textHeight
                 };
             }
             catch (Exception ex)

@@ -1,18 +1,12 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Collections.ObjectModel;
-using System.Diagnostics;
-using System.Drawing;
-using System.Windows;
-using System.Windows.Input;
-using MHWildsChat.Models;
+﻿using MHWildsChat.Models;
 using MHWildsChat.Services;
 using MHWildsChat.Views;
 using Prism.Commands;
 using Prism.Mvvm;
+using System;
+using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Input;
 
 namespace MHWildsChat.ViewModels
 {
@@ -38,6 +32,8 @@ namespace MHWildsChat.ViewModels
         private string _selectedVisionModel = "gpt-4o-mini";
         private string _selectedUserLanguage = "Japanese";
         private bool _translateSameLanguage = false; // 同じ言語も翻訳するかどうか
+        private bool _showOverlay = false; // オーバーレイ表示ON/OFF
+        private ChatOverlayWindow? _overlayWindow;
 
         // 利用可能なモデルのリスト
         public ObservableCollection<VisionModelInfo> AvailableModels { get; } = new ObservableCollection<VisionModelInfo>
@@ -183,6 +179,26 @@ namespace MHWildsChat.ViewModels
             set => SetProperty(ref _translateSameLanguage, value);
         }
 
+        public bool ShowOverlay
+        {
+            get => _showOverlay;
+            set
+            {
+                if (SetProperty(ref _showOverlay, value))
+                {
+                    if (value)
+                    {
+                        ShowOverlayWindow();
+                        UpdateOverlayPosition();
+                    }
+                    else
+                    {
+                        HideOverlayWindow();
+                    }
+                }
+            }
+        }
+
         public ICommand FindProcessCommand { get; }
         public ICommand SaveApiKeyCommand { get; }
         public ICommand StartCaptureCommand { get; }
@@ -201,6 +217,7 @@ namespace MHWildsChat.ViewModels
                 SelectedVisionModel = settings.VisionModel ?? "gpt-4o-mini";
                 SelectedUserLanguage = settings.UserLanguage ?? "Japanese";
                 TranslateSameLanguage = settings.TranslateSameLanguage;
+                ShowOverlay = settings.ShowOverlay;
                 CaptureX = settings.CaptureX;
                 CaptureY = settings.CaptureY;
                 CaptureWidth = settings.CaptureWidth > 0 ? settings.CaptureWidth : 400;
@@ -262,6 +279,36 @@ namespace MHWildsChat.ViewModels
                 {
                     ChatMessages.RemoveAt(ChatMessages.Count - 1);
                 }
+
+                // オーバーレイ表示が有効な場合
+                if (ShowOverlay && message.IsFromGame && _overlayWindow != null)
+                {
+                    var gameProcess = _processService.FindMonsterHunterProcess();
+                    if (gameProcess != null && gameProcess.MainWindowHandle != IntPtr.Zero)
+                    {
+                        if (RegionSelectorWindow.GetWindowRect(gameProcess.MainWindowHandle, out var rect))
+                        {
+                            // LLMが返した座標はキャプチャ領域内の相対座標
+                            // キャプチャ領域の左上がゲームウィンドウのどこにあるか計算
+                            int captureRegionLeftInWindow = CaptureX - rect.Left;
+                            int captureRegionTopInWindow = CaptureY - rect.Top;
+
+                            // オーバーレイウィンドウはゲームウィンドウと同じ位置・サイズ
+                            // テキストのウィンドウ内座標 = キャプチャ領域のウィンドウ内位置 + テキストのキャプチャ領域内位置
+                            int overlayX = captureRegionLeftInWindow + message.TextX + captureRegionLeftInWindow + CaptureWidth;
+                            int overlayY = captureRegionTopInWindow + message.TextY + captureRegionTopInWindow + CaptureHeight;
+
+                            _overlayWindow.AddOverlayMessage(
+                                message.OriginalText,
+                                message.TranslatedText,
+                                overlayX,
+                                overlayY,
+                                message.TextWidth,
+                                message.TextHeight
+                            );
+                        }
+                    }
+                }
             });
         }
 
@@ -298,6 +345,7 @@ namespace MHWildsChat.ViewModels
                     VisionModel = SelectedVisionModel,
                     UserLanguage = SelectedUserLanguage,
                     TranslateSameLanguage = TranslateSameLanguage,
+                    ShowOverlay = ShowOverlay,
                     CaptureX = CaptureX,
                     CaptureY = CaptureY,
                     CaptureWidth = CaptureWidth,
@@ -321,7 +369,7 @@ namespace MHWildsChat.ViewModels
         private void StartCapture()
         {
             IsCapturing = true;
-            _chatMonitorService.Start(CaptureX, CaptureY, CaptureWidth, CaptureHeight, 2000, true, SelectedUserLanguage, TranslateSameLanguage);
+            _chatMonitorService.Start(CaptureX, CaptureY, CaptureWidth, CaptureHeight, 5000, true, SelectedUserLanguage, TranslateSameLanguage); // 2秒→5秒に変更
             
             // キャプチャ設定を保存
             SaveCaptureSettings();
@@ -345,6 +393,7 @@ namespace MHWildsChat.ViewModels
                 settings.VisionModel = SelectedVisionModel;
                 settings.UserLanguage = SelectedUserLanguage;
                 settings.TranslateSameLanguage = TranslateSameLanguage;
+                settings.ShowOverlay = ShowOverlay;
                 _settingsService.SaveSettings(settings);
             }
             catch (Exception ex)
@@ -449,6 +498,9 @@ namespace MHWildsChat.ViewModels
                         // 領域設定を保存
                         SaveCaptureSettings();
 
+                        // オーバーレイウィンドウの位置も更新
+                        UpdateOverlayPosition();
+
                         MessageBox.Show(
                             $"領域を設定しました:\nX: {CaptureX}, Y: {CaptureY}\n幅: {CaptureWidth}, 高さ: {CaptureHeight}",
                             "領域選択完了",
@@ -461,6 +513,50 @@ namespace MHWildsChat.ViewModels
                     mainWindow.Activate();
                 });
             });
+        }
+
+        private void ShowOverlayWindow()
+        {
+            if (_overlayWindow == null)
+            {
+                _overlayWindow = new ChatOverlayWindow();
+            }
+        }
+
+        private void HideOverlayWindow()
+        {
+            if (_overlayWindow != null)
+            {
+                _overlayWindow.Close();
+                _overlayWindow = null;
+            }
+        }
+
+        private void UpdateOverlayPosition()
+        {
+            if (_overlayWindow != null)
+            {
+                var gameProcess = _processService.FindMonsterHunterProcess();
+                if (gameProcess != null && gameProcess.MainWindowHandle != IntPtr.Zero)
+                {
+                    if (RegionSelectorWindow.GetWindowRect(gameProcess.MainWindowHandle, out var rect))
+                    {
+                        _overlayWindow.Left = rect.Left;
+                        _overlayWindow.Top = rect.Top;
+                        _overlayWindow.Width = rect.Right - rect.Left;
+                        _overlayWindow.Height = rect.Bottom - rect.Top;
+
+                        // キャプチャ領域をオーバーレイに設定（スクリーン座標として渡す）
+                        _overlayWindow.SetCaptureRegion(CaptureX, CaptureY, CaptureWidth, CaptureHeight);
+
+                        // 位置設定後に表示
+                        if (!_overlayWindow.IsVisible)
+                        {
+                            _overlayWindow.Show();
+                        }
+                    }
+                }
+            }
         }
     }
 

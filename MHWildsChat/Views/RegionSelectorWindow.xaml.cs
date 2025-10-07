@@ -19,10 +19,10 @@ namespace MHWildsChat.Views
         private int _gameWindowHeight;
 
         [DllImport("user32.dll")]
-        private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+        public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 
         [StructLayout(LayoutKind.Sequential)]
-        private struct RECT
+        public struct RECT
         {
             public int Left;
             public int Top;
@@ -136,11 +136,17 @@ namespace MHWildsChat.Views
             var relativeX = (int)Math.Min(_startPoint.X, currentPoint.X);
             var relativeY = (int)Math.Min(_startPoint.Y, currentPoint.Y);
             
-            // 絶対座標に変換（画面全体での座標）
+            // 画面全体での絶対座標として返す（ScreenCaptureService用）
             SelectedX = relativeX + _gameWindowX;
             SelectedY = relativeY + _gameWindowY;
             SelectedWidth = (int)Math.Abs(currentPoint.X - _startPoint.X);
             SelectedHeight = (int)Math.Abs(currentPoint.Y - _startPoint.Y);
+
+            System.Diagnostics.Debug.WriteLine($"=== 領域選択完了 ===");
+            System.Diagnostics.Debug.WriteLine($"ゲームウィンドウ位置: WindowX={_gameWindowX}, WindowY={_gameWindowY}");
+            System.Diagnostics.Debug.WriteLine($"ゲームウィンドウ内相対座標: relativeX={relativeX}, relativeY={relativeY}");
+            System.Diagnostics.Debug.WriteLine($"画面全体での絶対座標: SelectedX={SelectedX}, SelectedY={SelectedY}");
+            System.Diagnostics.Debug.WriteLine($"サイズ: Width={SelectedWidth}, Height={SelectedHeight}");
 
             // 選択が有効な場合のみ結果を返す
             if (SelectedWidth > 10 && SelectedHeight > 10)

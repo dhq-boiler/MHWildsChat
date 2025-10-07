@@ -299,6 +299,13 @@
                         Height="30"
                         Command="{Binding StopCaptureCommand}"
                         Content="監視停止" />
+                    <CheckBox
+                        Margin="20,0,0,0"
+                        VerticalAlignment="Center"
+                        IsChecked="{Binding ShowOverlay}"
+                        ToolTip="ゲーム画面上に翻訳テキストをオーバーレイ表示します">
+                        <TextBlock Text="🎮 ゲーム画面にオーバーレイ表示" FontWeight="Bold" />
+                    </CheckBox>
                     <TextBlock
                         Margin="20,0,0,0"
                         VerticalAlignment="Center"

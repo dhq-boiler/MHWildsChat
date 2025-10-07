@@ -96,6 +96,15 @@ namespace MHWildsChat.Services
                     translatedText = result.TranslatedText;
                     detectedLanguage = result.DetectedLanguage;
                     
+                    // translateSameLanguage=falseの場合、targetLanguageのメッセージを除外
+                    if (!_translateSameLanguage && 
+                        !string.IsNullOrWhiteSpace(detectedLanguage) &&
+                        detectedLanguage.Equals(_targetLanguage, StringComparison.OrdinalIgnoreCase))
+                    {
+                        System.Diagnostics.Debug.WriteLine($"同言語メッセージを除外: [{detectedLanguage}] {detectedText} (translateSameLanguage={_translateSameLanguage})");
+                        return;
+                    }
+                    
                     System.Diagnostics.Debug.WriteLine($"Vision API検出: [{detectedLanguage}] [{detectedText}] -> [{translatedText}]");
                     
                     // 正規化（空白、改行を統一）
@@ -132,11 +141,15 @@ namespace MHWildsChat.Services
                         OriginalText = detectedText.Trim(),
                         TranslatedText = translatedText.Trim(),
                         DetectedLanguage = detectedLanguage,
+                        TextX = result.TextX,
+                        TextY = result.TextY,
+                        TextWidth = result.TextWidth,
+                        TextHeight = result.TextHeight,
                         Timestamp = DateTime.Now,
                         IsFromGame = true
                     };
 
-                    System.Diagnostics.Debug.WriteLine($"新しいチャット検出: [{chatMessage.DetectedLanguage}] [{chatMessage.OriginalText}] -> [{chatMessage.TranslatedText}]");
+                    System.Diagnostics.Debug.WriteLine($"新しいチャット検出: [{chatMessage.DetectedLanguage}] 位置=({result.TextX},{result.TextY}) [{chatMessage.OriginalText}] -> [{chatMessage.TranslatedText}]");
                     ChatDetected?.Invoke(this, chatMessage);
                 }
             }
