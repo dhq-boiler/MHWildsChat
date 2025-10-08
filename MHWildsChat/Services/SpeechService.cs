@@ -31,7 +31,7 @@ namespace MHWildsChat.Services
             }
             catch (Exception ex)
             {
-                return $"‰¹º”F¯ƒGƒ‰[: {ex.Message}";
+                return $"Speech recognition error: {ex.Message}";
             }
         }
     }

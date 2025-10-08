@@ -10,9 +10,9 @@ namespace MHWildsChat
         {
             if (value is bool isRecording)
             {
-                return isRecording ? "- ˜^‰¹’†..." : "- ‘Ò‹@’†";
+                return isRecording ? "- Recording..." : "- Standby";
             }
-            return "- ‘Ò‹@’†";
+            return "- Standby";
         }
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)

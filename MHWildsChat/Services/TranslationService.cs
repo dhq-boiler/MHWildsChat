@@ -42,7 +42,7 @@ namespace MHWildsChat.Services
             }
             catch (Exception ex)
             {
-                return $"–|–óƒGƒ‰[: {ex.Message}";
+                return $"Translation error: {ex.Message}";
             }
         }
 

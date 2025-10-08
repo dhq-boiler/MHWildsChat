@@ -8,7 +8,7 @@ using System.Collections.Generic;
 namespace MHWildsChat.Services
 {
     /// <summary>
-    /// OpenAI Whisper APIを使用して音声をテキストに変換するサービス
+    /// Service to convert speech to text using OpenAI Whisper API
     /// </summary>
     public class OpenAiAudioTranscriptionService : IAudioTranscriptionService
     {
@@ -18,22 +18,22 @@ namespace MHWildsChat.Services
         private AudioClient? _audioClient;
         private readonly ITranslationService _translationService;
         
-        // 無音検出用
+        // For silence detection
         private DateTime _lastSoundTime;
-        private DateTime _firstSoundTime; // 最初に音声が検出された時刻
-        private const int SilenceThresholdMs = 2000; // 2秒間無音で自動停止
-        private const float SilenceVolumeThreshold = 0.01f; // 音量閾値
-        private const int MinimumSpeechDurationMs = 500; // 最小発話時間（0.5秒）
+        private DateTime _firstSoundTime; // Time when sound was first detected
+        private const int SilenceThresholdMs = 2000; // Auto-stop after 2 seconds of silence
+        private const float SilenceVolumeThreshold = 0.01f; // Volume threshold
+        private const int MinimumSpeechDurationMs = 500; // Minimum speech duration (0.5 seconds)
         private System.Threading.Timer? _silenceDetectionTimer;
         private bool _isProcessing = false;
-        private readonly object _lockObject = new object(); // スレッドセーフ用のロック
-        private bool _hasSoundDetected = false; // 音声が検出されたかどうか
-        private bool _isSpeaking = false; // 現在発話中かどうか
+        private readonly object _lockObject = new object(); // Lock for thread safety
+        private bool _hasSoundDetected = false; // Whether sound has been detected
+        private bool _isSpeaking = false; // Whether currently speaking
         
-        // 現在の録音設定を保持
+        // Hold current recording settings
         private string _currentSourceLanguage = "Japanese";
         private string _currentTargetLanguage = "English";
-        private int _selectedDeviceNumber = 0; // 選択されたデバイス番号
+        private int _selectedDeviceNumber = 0; // Selected device number
 
         public bool IsRecording { get; private set; }
 
@@ -45,7 +45,7 @@ namespace MHWildsChat.Services
         }
 
         /// <summary>
-        /// OpenAI APIキーでサービスを初期化
+        /// Initialize service with OpenAI API key
         /// </summary>
         public void Initialize(string apiKey)
         {
@@ -53,7 +53,7 @@ namespace MHWildsChat.Services
         }
 
         /// <summary>
-        /// 録音を開始
+        /// Start recording
         /// </summary>
         public void StartRecording()
         {
@@ -61,7 +61,7 @@ namespace MHWildsChat.Services
         }
 
         /// <summary>
-        /// 録音を開始（言語指定付き）
+        /// Start recording with language specification
         /// </summary>
         public void StartRecording(string sourceLanguage, string targetLanguage)
         {
@@ -74,29 +74,29 @@ namespace MHWildsChat.Services
 
                 if (_audioClient == null)
                 {
-                    throw new InvalidOperationException("AudioTranscriptionServiceが初期化されていません。先にInitializeメソッドを呼び出してください。");
+                    throw new InvalidOperationException("AudioTranscriptionService is not initialized. Please call Initialize method first.");
                 }
 
                 try
                 {
-                    // 言語設定を保存
+                    // Save language settings
                     _currentSourceLanguage = sourceLanguage;
                     _currentTargetLanguage = targetLanguage;
 
-                    // WaveInEventを作成（WaveWriterは発話開始時に作成）
+                    // Create WaveInEvent (WaveWriter will be created when speech starts)
                     _waveIn = new WaveInEvent
                     {
-                        DeviceNumber = _selectedDeviceNumber, // 選択されたデバイスを使用
-                        WaveFormat = new WaveFormat(16000, 1) // 16kHz, モノラル（Whisper推奨）
+                        DeviceNumber = _selectedDeviceNumber, // Use selected device
+                        WaveFormat = new WaveFormat(16000, 1) // 16kHz, Mono (Whisper recommended)
                     };
 
                     _lastSoundTime = DateTime.Now;
-                    _firstSoundTime = DateTime.MinValue; // 初期化
+                    _firstSoundTime = DateTime.MinValue; // Initialize
                     _isProcessing = false;
-                    _hasSoundDetected = false; // 録音開始時にリセット
-                    _isSpeaking = false; // 発話中フラグをリセット
+                    _hasSoundDetected = false; // Reset on recording start
+                    _isSpeaking = false; // Reset speaking flag
                     
-                    // WaveWriterとAudioStreamはnullのまま（発話開始時に作成）
+                    // WaveWriter and AudioStream remain null (will be created when speech starts)
                     _waveWriter = null;
                     _audioStream = null;
 
@@ -105,25 +105,25 @@ namespace MHWildsChat.Services
                     _waveIn.StartRecording();
                     IsRecording = true;
 
-                    // 無音検出タイマーを開始
+                    // Start silence detection timer
                     _silenceDetectionTimer = new System.Threading.Timer(
                         CheckSilence, 
                         null, 
-                        100, // 100ms後に開始
-                        100  // 100msごとにチェック
+                        100, // Start after 100ms
+                        100  // Check every 100ms
                     );
 
-                    System.Diagnostics.Debug.WriteLine($"録音開始: {sourceLanguage} → {targetLanguage} (無音待機中)");
+                    System.Diagnostics.Debug.WriteLine($"Recording started: {sourceLanguage} → {targetLanguage} (waiting for silence)");
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"録音開始エラー: {ex.GetType().Name} - {ex.Message}");
-                    System.Diagnostics.Debug.WriteLine($"スタックトレース: {ex.StackTrace}");
+                    System.Diagnostics.Debug.WriteLine($"Recording start error: {ex.GetType().Name} - {ex.Message}");
+                    System.Diagnostics.Debug.WriteLine($"Stack trace: {ex.StackTrace}");
                     
-                    // クリーンアップ
+                    // Cleanup
                     CleanupResources();
                     
-                    throw new InvalidOperationException($"音声録音の開始に失敗しました: {ex.Message}", ex);
+                    throw new InvalidOperationException($"Failed to start audio recording: {ex.Message}", ex);
                 }
             }
         }
@@ -137,7 +137,7 @@ namespace MHWildsChat.Services
 
                 try
                 {
-                    // 音量レベルをチェック
+                    // Check volume level
                     float max = 0;
                     for (int index = 0; index < e.BytesRecorded; index += 2)
                     {
@@ -149,28 +149,28 @@ namespace MHWildsChat.Services
                         }
                     }
 
-                    // 音が検出されたら
+                    // When sound is detected
                     if (max > SilenceVolumeThreshold)
                     {
                         _lastSoundTime = DateTime.Now;
                         
-                        // 最初の音声検出
+                        // First sound detection
                         if (!_isSpeaking)
                         {
                             _isSpeaking = true;
                             _firstSoundTime = DateTime.Now;
                             
-                            // 発話開始時にWaveWriterを新規作成
+                            // Create new WaveWriter when speech starts
                             if (_waveWriter == null)
                             {
                                 _audioStream = new MemoryStream();
                                 _waveWriter = new WaveFileWriter(_audioStream, _waveIn!.WaveFormat);
                             }
                             
-                            System.Diagnostics.Debug.WriteLine($"発話開始: {max:F4}");
+                            System.Diagnostics.Debug.WriteLine($"Speech started: {max:F4}");
                         }
                         
-                        // 発話中の場合のみバッファに書き込む
+                        // Write to buffer only while speaking
                         if (_isSpeaking && _waveWriter != null)
                         {
                             _waveWriter.Write(e.Buffer, 0, e.BytesRecorded);
@@ -180,18 +180,18 @@ namespace MHWildsChat.Services
                     }
                     else
                     {
-                        // 無音の場合、発話中でない場合はバッファに書き込まない
+                        // Don't write to buffer if not speaking or silence
                         if (_isSpeaking && _waveWriter != null)
                         {
-                            // 発話中は無音部分も書き込む（発話の間の短い無音を保持）
+                            // While speaking, also write silence parts (to preserve short pauses in speech)
                             _waveWriter.Write(e.Buffer, 0, e.BytesRecorded);
                         }
-                        // 発話していない場合はデータを捨てる（何もしない）
+                        // Discard data when not speaking (do nothing)
                     }
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"OnDataAvailable エラー: {ex.GetType().Name} - {ex.Message}");
+                    System.Diagnostics.Debug.WriteLine($"OnDataAvailable error: {ex.GetType().Name} - {ex.Message}");
                 }
             }
         }
@@ -207,26 +207,26 @@ namespace MHWildsChat.Services
 
                 var silenceDuration = (DateTime.Now - _lastSoundTime).TotalMilliseconds;
                 
-                // 発話中で、無音期間が閾値を超えたら自動停止
+                // Auto-stop when speaking and silence duration exceeds threshold
                 if (_isSpeaking && silenceDuration > SilenceThresholdMs)
                 {
-                    // 発話時間をチェック（最小発話時間以上の場合のみ送信）
+                    // Check speech duration (only send if above minimum speech duration)
                     var speechDuration = (_lastSoundTime - _firstSoundTime).TotalMilliseconds;
                     
                     if (speechDuration >= MinimumSpeechDurationMs)
                     {
-                        System.Diagnostics.Debug.WriteLine($"発話終了: 無音{silenceDuration:F0}ms検出（発話時間: {speechDuration:F0}ms）");
+                        System.Diagnostics.Debug.WriteLine($"Speech ended: {silenceDuration:F0}ms silence detected (speech duration: {speechDuration:F0}ms)");
                         
-                        // 処理中フラグを立てる
+                        // Set processing flag
                         _isProcessing = true;
                         shouldStop = true;
                     }
                     else
                     {
-                        // 発話時間が短すぎる場合はリセット
-                        System.Diagnostics.Debug.WriteLine($"発話時間が短すぎます（{speechDuration:F0}ms < {MinimumSpeechDurationMs}ms）。無音待機に戻ります。");
+                        // Reset if speech duration is too short
+                        System.Diagnostics.Debug.WriteLine($"Speech duration too short ({speechDuration:F0}ms < {MinimumSpeechDurationMs}ms). Returning to silence wait.");
                         
-                        // バッファをクリア
+                        // Clear buffer
                         if (_waveWriter != null)
                         {
                             _waveWriter.Dispose();
@@ -247,24 +247,24 @@ namespace MHWildsChat.Services
 
             if (shouldStop)
             {
-                // ロックの外で非同期処理を実行
+                // Execute async processing outside of lock
                 var result = await StopRecordingInternalAsync(_currentSourceLanguage, _currentTargetLanguage);
                 
-                // イベントを発火して結果を通知
+                // Fire event to notify result
                 if (!string.IsNullOrEmpty(result.TranslatedText))
                 {
                     AutoTranscriptionCompleted?.Invoke(this, result);
                 }
                 else
                 {
-                    // 空の結果の場合も次の録音を開始するためにイベントを発火
+                    // Fire event even for empty results to start next recording
                     AutoTranscriptionCompleted?.Invoke(this, (string.Empty, string.Empty));
                 }
             }
         }
 
         /// <summary>
-        /// 録音を停止し、音声をテキストに変換して翻訳（手動停止用）
+        /// Stop recording and convert speech to text with translation (for manual stop)
         /// </summary>
         public async Task<(string OriginalText, string TranslatedText)> StopRecordingAndTranscribeAsync(
             string sourceLanguage, 
@@ -284,7 +284,7 @@ namespace MHWildsChat.Services
         }
 
         /// <summary>
-        /// 録音をキャンセルする（送信せずに停止）
+        /// Cancel recording (stop without sending)
         /// </summary>
         public void CancelRecording()
         {
@@ -295,13 +295,13 @@ namespace MHWildsChat.Services
                     return;
                 }
 
-                System.Diagnostics.Debug.WriteLine("録音をキャンセル");
+                System.Diagnostics.Debug.WriteLine("Canceling recording");
 
-                // タイマーを停止
+                // Stop timer
                 _silenceDetectionTimer?.Dispose();
                 _silenceDetectionTimer = null;
 
-                // 録音を停止
+                // Stop recording
                 try
                 {
                     _waveIn?.StopRecording();
@@ -310,23 +310,23 @@ namespace MHWildsChat.Services
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"録音停止エラー: {ex.Message}");
+                    System.Diagnostics.Debug.WriteLine($"Recording stop error: {ex.Message}");
                 }
 
-                // リソースをクリーンアップ
+                // Cleanup resources
                 CleanupResources();
                 
-                // 音声検出フラグもリセット
+                // Reset sound detection flag
                 _hasSoundDetected = false;
                 _isSpeaking = false;
                 _firstSoundTime = DateTime.MinValue;
 
-                System.Diagnostics.Debug.WriteLine("録音キャンセル完了");
+                System.Diagnostics.Debug.WriteLine("Recording cancel completed");
             }
         }
 
         /// <summary>
-        /// 内部的に録音を停止して音声認識・翻訳を実行
+        /// Internally stop recording and perform speech recognition and translation
         /// </summary>
         private async Task<(string OriginalText, string TranslatedText)> StopRecordingInternalAsync(
             string? sourceLanguage = null, 
@@ -334,10 +334,10 @@ namespace MHWildsChat.Services
         {
             byte[]? audioData = null;
 
-            // ロック内で録音を停止してデータを取得
+            // Stop recording and get data within lock
             lock (_lockObject)
             {
-                // タイマーを停止
+                // Stop timer
                 _silenceDetectionTimer?.Dispose();
                 _silenceDetectionTimer = null;
 
@@ -348,78 +348,78 @@ namespace MHWildsChat.Services
                     return (string.Empty, string.Empty);
                 }
 
-                // デフォルト値を設定
+                // Set default values
                 sourceLanguage ??= _currentSourceLanguage;
                 targetLanguage ??= _currentTargetLanguage;
 
                 try
                 {
-                    // 録音を停止（イベントハンドラの呼び出しを止める）
+                    // Stop recording (stop event handler calls)
                     _waveIn.StopRecording();
                     
-                    // イベントハンドラを解除
+                    // Unsubscribe event handler
                     _waveIn.DataAvailable -= OnDataAvailable;
                     
-                    // イベント処理が完全に終わるまで少し待機
+                    // Wait a bit for event processing to complete
                     System.Threading.Thread.Sleep(100);
                     
-                    // WaveWriterをフラッシュ（まだ閉じない）
+                    // Flush WaveWriter (don't close yet)
                     _waveWriter.Flush();
 
                     IsRecording = false;
 
-                    // 音声データを取得（WaveWriterを閉じる前に）
+                    // Get audio data (before closing WaveWriter)
                     _audioStream.Position = 0;
                     audioData = _audioStream.ToArray();
 
-                    // ここでWaveWriterを閉じる
+                    // Close WaveWriter here
                     _waveWriter.Dispose();
                     _waveWriter = null;
 
-                    // ストリームを閉じる
+                    // Close stream
                     _audioStream.Dispose();
                     _audioStream = null;
                     
-                    // WaveInを破棄
+                    // Dispose WaveIn
                     _waveIn.Dispose();
                     _waveIn = null;
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"録音停止エラー: {ex.Message}");
+                    System.Diagnostics.Debug.WriteLine($"Recording stop error: {ex.Message}");
                     CleanupResources();
                     _isProcessing = false;
                     return (string.Empty, string.Empty);
                 }
             }
 
-            // ロックの外で音声認識・翻訳を実行
+            // Perform speech recognition and translation outside of lock
             try
             {
-                // 音声が検出されなかった場合はスキップ
+                // Skip if no sound was detected
                 if (!_hasSoundDetected)
                 {
-                    System.Diagnostics.Debug.WriteLine("音声が検出されませんでした。音声認識をスキップします。");
+                    System.Diagnostics.Debug.WriteLine("No sound detected. Skipping speech recognition.");
                     _isProcessing = false;
                     return (string.Empty, string.Empty);
                 }
 
-                if (audioData == null || audioData.Length < 1000) // 最小サイズチェック
+                if (audioData == null || audioData.Length < 1000) // Minimum size check
                 {
-                    System.Diagnostics.Debug.WriteLine("音声データが短すぎます");
+                    System.Diagnostics.Debug.WriteLine("Audio data too short");
                     _isProcessing = false;
                     return (string.Empty, string.Empty);
                 }
 
-                System.Diagnostics.Debug.WriteLine($"音声認識開始: {audioData.Length} bytes");
+                System.Diagnostics.Debug.WriteLine($"Starting speech recognition: {audioData.Length} bytes");
 
-                // 一時ファイルに保存（Whisper APIは音声ファイルが必要）
+                // Save to temp file (Whisper API requires audio file)
                 var tempFile = Path.Combine(Path.GetTempPath(), $"audio_{Guid.NewGuid()}.wav");
                 await File.WriteAllBytesAsync(tempFile, audioData);
 
                 try
                 {
-                    // Whisper APIで音声認識（言語指定）
+                    // Speech recognition with Whisper API (language specification)
                     var transcriptionOptions = new AudioTranscriptionOptions
                     {
                         Language = ConvertLanguageCode(sourceLanguage!),
@@ -429,7 +429,7 @@ namespace MHWildsChat.Services
                     var transcription = await _audioClient!.TranscribeAudioAsync(tempFile, transcriptionOptions);
                     var originalText = transcription.Value.Text.Trim();
 
-                    System.Diagnostics.Debug.WriteLine($"認識結果: {originalText}");
+                    System.Diagnostics.Debug.WriteLine($"Recognition result: {originalText}");
 
                     if (string.IsNullOrWhiteSpace(originalText))
                     {
@@ -437,11 +437,11 @@ namespace MHWildsChat.Services
                         return (string.Empty, string.Empty);
                     }
 
-                    // 翻訳
+                    // Translation
                     string translatedText;
                     if (sourceLanguage!.Equals(targetLanguage, StringComparison.OrdinalIgnoreCase))
                     {
-                        // 同じ言語の場合は翻訳しない
+                        // Do not translate if same language
                         translatedText = originalText;
                     }
                     else
@@ -449,14 +449,14 @@ namespace MHWildsChat.Services
                         translatedText = await _translationService.TranslateAsync(originalText, sourceLanguage!, targetLanguage!);
                     }
 
-                    System.Diagnostics.Debug.WriteLine($"翻訳結果: {translatedText}");
+                    System.Diagnostics.Debug.WriteLine($"Translation result: {translatedText}");
 
                     _isProcessing = false;
                     return (originalText, translatedText);
                 }
                 finally
                 {
-                    // 一時ファイルを削除
+                    // Delete temp file
                     if (File.Exists(tempFile))
                     {
                         File.Delete(tempFile);
@@ -465,14 +465,14 @@ namespace MHWildsChat.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"音声認識エラー: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"Speech recognition error: {ex.Message}");
                 _isProcessing = false;
                 throw;
             }
         }
 
         /// <summary>
-        /// リソースをクリーンアップ
+        /// Cleanup resources
         /// </summary>
         private void CleanupResources()
         {
@@ -493,7 +493,7 @@ namespace MHWildsChat.Services
         }
 
         /// <summary>
-        /// 言語コードをWhisper APIの形式に変換
+        /// Convert language code to Whisper API format
         /// </summary>
         private static string ConvertLanguageCode(string language)
         {
@@ -514,7 +514,7 @@ namespace MHWildsChat.Services
         }
 
         /// <summary>
-        /// 利用可能なオーディオデバイスを取得
+        /// Get available audio devices
         /// </summary>
         public List<AudioDeviceInfo> GetAvailableAudioDevices()
         {
@@ -535,17 +535,17 @@ namespace MHWildsChat.Services
         }
 
         /// <summary>
-        /// 使用するオーディオデバイスを設定
+        /// Set audio device to use
         /// </summary>
         public void SetAudioDevice(int deviceNumber)
         {
             if (deviceNumber < 0 || deviceNumber >= WaveInEvent.DeviceCount)
             {
-                throw new ArgumentOutOfRangeException(nameof(deviceNumber), "無効なデバイス番号です。");
+                throw new ArgumentOutOfRangeException(nameof(deviceNumber), "Invalid device number.");
             }
             
             _selectedDeviceNumber = deviceNumber;
-            System.Diagnostics.Debug.WriteLine($"オーディオデバイスを設定: {deviceNumber}");
+            System.Diagnostics.Debug.WriteLine($"Audio device set: {deviceNumber}");
         }
     }
 }

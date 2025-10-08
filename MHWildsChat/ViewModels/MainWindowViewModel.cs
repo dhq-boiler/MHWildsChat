@@ -22,7 +22,7 @@ namespace MHWildsChat.ViewModels
         private readonly IAudioTranscriptionService _audioTranscriptionService;
 
         private string _openAiApiKey = string.Empty;
-        private string _processStatus = "プロセス未検出";
+        private string _processStatus = "Process not detected";
         private int? _processId;
         private int _captureX;
         private int _captureY;
@@ -32,24 +32,24 @@ namespace MHWildsChat.ViewModels
         private string _inputText = string.Empty;
         private string _selectedVisionModel = "gpt-4o-mini";
         private string _selectedUserLanguage = "Japanese";
-        private bool _translateSameLanguage = false; // 同じ言語も翻訳するかどうか
-        private bool _showOverlay = false; // オーバーレイ表示ON/OFF
+        private bool _translateSameLanguage = false; // Whether to translate same language
+        private bool _showOverlay = false; // Overlay display ON/OFF
         private ChatOverlayWindow? _overlayWindow;
-        private bool _isRecording = false; // 音声録音中かどうか
-        private bool _isContinuousMode = false; // 連続録音モードかどうか
-        private string _voiceInputLanguage = "Japanese"; // 音声入力の言語
-        private string _voiceTargetLanguage = "English"; // 音声翻訳先の言語
-        private AudioDeviceInfo? _selectedAudioDevice; // 選択されたオーディオデバイス
+        private bool _isRecording = false; // Whether voice recording is in progress
+        private bool _isContinuousMode = false; // Whether continuous recording mode
+        private string _voiceInputLanguage = "Japanese"; // Voice input language
+        private string _voiceTargetLanguage = "English"; // Voice translation target language
+        private AudioDeviceInfo? _selectedAudioDevice; // Selected audio device
 
-        // 利用可能なモデルのリスト
+        // List of available models
         public ObservableCollection<VisionModelInfo> AvailableModels { get; } = new ObservableCollection<VisionModelInfo>
         {
-            new VisionModelInfo { Name = "gpt-4o-mini", DisplayName = "GPT-4o Mini (推奨・低コスト)", Cost = "$0.15/1M tokens" },
-            new VisionModelInfo { Name = "gpt-4o", DisplayName = "GPT-4o (高精度・高コスト)", Cost = "$2.50/1M tokens" },
-            new VisionModelInfo { Name = "gpt-4-turbo", DisplayName = "GPT-4 Turbo (最高精度)", Cost = "$10.00/1M tokens" }
+            new VisionModelInfo { Name = "gpt-4o-mini", DisplayName = "GPT-4o Mini (Recommended・Low Cost)", Cost = "$0.15/1M tokens" },
+            new VisionModelInfo { Name = "gpt-4o", DisplayName = "GPT-4o (High Accuracy・High Cost)", Cost = "$2.50/1M tokens" },
+            new VisionModelInfo { Name = "gpt-4-turbo", DisplayName = "GPT-4 Turbo (Highest Accuracy)", Cost = "$10.00/1M tokens" }
         };
 
-        // 利用可能な言語のリスト
+        // List of available languages
         public ObservableCollection<LanguageInfo> AvailableLanguages { get; } = new ObservableCollection<LanguageInfo>
         {
             new LanguageInfo { Code = "Japanese", DisplayName = "日本語 (Japanese)" },
@@ -64,7 +64,7 @@ namespace MHWildsChat.ViewModels
             new LanguageInfo { Code = "Russian", DisplayName = "ロシア語 (Russian)" }
         };
 
-        // 利用可能なオーディオデバイスのリスト
+        // List of available audio devices
         public ObservableCollection<AudioDeviceInfo> AvailableAudioDevices { get; } = new ObservableCollection<AudioDeviceInfo>();
 
         public MainWindowViewModel(
@@ -103,7 +103,7 @@ namespace MHWildsChat.ViewModels
             StartVoiceRecordingCommand = new DelegateCommand(StartVoiceRecording, CanStartVoiceRecording)
                 .ObservesProperty(() => IsRecording);
 
-            // 設定を読み込み
+            // Load settings
             LoadSettings();
         }
 
@@ -170,7 +170,7 @@ namespace MHWildsChat.ViewModels
             {
                 if (SetProperty(ref _selectedVisionModel, value))
                 {
-                    // モデル変更時にサービスを再初期化
+                    // Reinitialize service when model changes
                     if (!string.IsNullOrWhiteSpace(OpenAiApiKey))
                     {
                         ReinitializeVisionService();
@@ -226,12 +226,12 @@ namespace MHWildsChat.ViewModels
                 {
                     if (value)
                     {
-                        // 連続モード開始
+                        // Start continuous mode
                         StartContinuousRecording();
                     }
                     else
                     {
-                        // 連続モード停止
+                        // Stop continuous mode
                         StopContinuousRecording();
                     }
                 }
@@ -257,9 +257,9 @@ namespace MHWildsChat.ViewModels
             {
                 if (SetProperty(ref _selectedAudioDevice, value) && value != null)
                 {
-                    // デバイス変更時にサービスに設定
+                    // Set device to service when changed
                     _audioTranscriptionService.SetAudioDevice(value.DeviceNumber);
-                    System.Diagnostics.Debug.WriteLine($"オーディオデバイスを変更: {value.DeviceName}");
+                    System.Diagnostics.Debug.WriteLine($"Audio device changed: {value.DeviceName}");
                 }
             }
         }
@@ -291,7 +291,7 @@ namespace MHWildsChat.ViewModels
                 CaptureWidth = settings.CaptureWidth > 0 ? settings.CaptureWidth : 400;
                 CaptureHeight = settings.CaptureHeight > 0 ? settings.CaptureHeight : 600;
 
-                // APIキーが保存されている場合は自動的に初期化
+                // Automatically initialize if API key is saved
                 if (!string.IsNullOrWhiteSpace(OpenAiApiKey))
                 {
                     InitializeServices();
@@ -299,7 +299,7 @@ namespace MHWildsChat.ViewModels
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"設定の読み込みに失敗しました: {ex.Message}", "エラー", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show($"Failed to load settings: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -316,7 +316,7 @@ namespace MHWildsChat.ViewModels
                 {
                     audioService.Initialize(OpenAiApiKey);
                     
-                    // オーディオデバイス一覧を取得
+                    // Get audio device list
                     LoadAudioDevices();
                 }
 
@@ -324,7 +324,7 @@ namespace MHWildsChat.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"サービス初期化エラー: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"Service initialization error: {ex.Message}");
             }
         }
 
@@ -335,12 +335,12 @@ namespace MHWildsChat.ViewModels
                 if (_visionService is OpenAiVisionService visionService)
                 {
                     visionService.Initialize(OpenAiApiKey, SelectedVisionModel);
-                    System.Diagnostics.Debug.WriteLine($"Vision モデルを {SelectedVisionModel} に変更しました");
+                    System.Diagnostics.Debug.WriteLine($"Vision model changed to {SelectedVisionModel}");
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Vision サービス初期化エラー: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"Vision service initialization error: {ex.Message}");
             }
         }
 
@@ -350,13 +350,13 @@ namespace MHWildsChat.ViewModels
             {
                 ChatMessages.Insert(0, message);
                 
-                // メッセージ数を制限（最大100件）
+                // Limit message count (max 100)
                 while (ChatMessages.Count > 100)
                 {
                     ChatMessages.RemoveAt(ChatMessages.Count - 1);
                 }
 
-                // オーバーレイ表示が有効な場合
+                // When overlay display is enabled
                 if (ShowOverlay && message.IsFromGame && _overlayWindow != null)
                 {
                     var gameProcess = _processService.FindMonsterHunterProcess();
@@ -364,13 +364,13 @@ namespace MHWildsChat.ViewModels
                     {
                         if (RegionSelectorWindow.GetWindowRect(gameProcess.MainWindowHandle, out var rect))
                         {
-                            // LLMが返した座標はキャプチャ領域内の相対座標
-                            // キャプチャ領域の左上がゲームウィンドウのどこにあるか計算
+                            // Coordinates returned by LLM are relative coordinates within capture region
+                            // Calculate where the capture region's top-left is in the game window
                             int captureRegionLeftInWindow = CaptureX - rect.Left;
                             int captureRegionTopInWindow = CaptureY - rect.Top;
 
-                            // オーバーレイウィンドウはゲームウィンドウと同じ位置・サイズ
-                            // テキストのウィンドウ内座標 = キャプチャ領域のウィンドウ内位置 + テキストのキャプチャ領域内位置
+                            // Overlay window is at same position/size as game window
+                            // Text's window coordinates = capture region's window position + text's capture region position
                             int overlayX = captureRegionLeftInWindow + message.TextX + captureRegionLeftInWindow + CaptureWidth;
                             int overlayY = captureRegionTopInWindow + message.TextY + captureRegionTopInWindow + CaptureHeight;
 
@@ -394,12 +394,12 @@ namespace MHWildsChat.ViewModels
             if (process != null)
             {
                 ProcessId = process.Id;
-                ProcessStatus = $"MonsterHunterWilds.exe 検出 (PID: {process.Id})";
+                ProcessStatus = $"MonsterHunterWilds.exe detected (PID: {process.Id})";
             }
             else
             {
                 ProcessId = null;
-                ProcessStatus = "MonsterHunterWilds.exeが見つかりません";
+                ProcessStatus = "MonsterHunterWilds.exe not found";
             }
         }
 
@@ -414,7 +414,7 @@ namespace MHWildsChat.ViewModels
             {
                 InitializeServices();
 
-                // 設定を保存
+                // Save settings
                 var settings = new AppSettings
                 {
                     OpenAiApiKey = OpenAiApiKey,
@@ -432,11 +432,11 @@ namespace MHWildsChat.ViewModels
                 };
                 _settingsService.SaveSettings(settings);
 
-                MessageBox.Show("APIキーと設定を保存しました", "成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("API key and settings saved", "Success", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"APIキーの保存に失敗しました: {ex.Message}", "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"Failed to save API key: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -448,9 +448,9 @@ namespace MHWildsChat.ViewModels
         private void StartCapture()
         {
             IsCapturing = true;
-            _chatMonitorService.Start(CaptureX, CaptureY, CaptureWidth, CaptureHeight, 5000, true, SelectedUserLanguage, TranslateSameLanguage); // 2秒→5秒に変更
+            _chatMonitorService.Start(CaptureX, CaptureY, CaptureWidth, CaptureHeight, 5000, true, SelectedUserLanguage, TranslateSameLanguage); // Changed from 2s to 5s
             
-            // キャプチャ設定を保存
+            // Save capture settings
             SaveCaptureSettings();
         }
 
@@ -480,7 +480,7 @@ namespace MHWildsChat.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"キャプチャ設定の保存エラー: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"Capture settings save error: {ex.Message}");
             }
         }
 
@@ -491,21 +491,21 @@ namespace MHWildsChat.ViewModels
                 var bitmap = _screenCaptureService.CaptureRegion(CaptureX, CaptureY, CaptureWidth, CaptureHeight);
                 if (bitmap is not null)
                 {
-                    // Vision APIでテキスト認識と翻訳
+                    // Text recognition and translation with Vision API
                     var result = await _visionService.RecognizeAndTranslateChatAsync(bitmap, SelectedUserLanguage, TranslateSameLanguage);
-                    var resultText = $"【使用モデル】\n{SelectedVisionModel}\n\n【検出言語】\n{result.DetectedLanguage}\n\n【原文】\n{result.OriginalText}\n\n【{SelectedUserLanguage}翻訳】\n{result.TranslatedText}\n\n【同言語翻訳】\n{(TranslateSameLanguage ? "有効" : "無効")}";
+                    var resultText = $"【Model Used】\n{SelectedVisionModel}\n\n【Detected Language】\n{result.DetectedLanguage}\n\n【Original Text】\n{result.OriginalText}\n\n【{SelectedUserLanguage} Translation】\n{result.TranslatedText}\n\n【Same Language Translation】\n{(TranslateSameLanguage ? "Enabled" : "Disabled")}";
                     
-                    MessageBox.Show(resultText, "テストキャプチャ", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show(resultText, "Test Capture", MessageBoxButton.OK, MessageBoxImage.Information);
                     bitmap.Dispose();
                 }
                 else
                 {
-                    MessageBox.Show("キャプチャに失敗しました", "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show("Capture failed", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"エラー: {ex.Message}", "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"Error: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -518,38 +518,38 @@ namespace MHWildsChat.ViewModels
         {
             try
             {
-                // 日本語を英語に翻訳
+                // Translate Japanese to English
                 var translatedText = await _translationService.TranslateToEnglishAsync(InputText);
 
                 Clipboard.SetText(translatedText);
 
-                // オーバーレイウィンドウの左下隅に「クリップボードにコピーしました：（translatedText）」を表示する
+                // Display "Copied to clipboard: (translatedText)" at bottom-left corner of overlay window
                 if (_overlayWindow != null && _overlayWindow.IsVisible)
                 {
-                    _overlayWindow.ShowNotification($"クリップボードにコピーしました:\n{translatedText}");
+                    _overlayWindow.ShowNotification($"Copied to clipboard:\n{translatedText}");
                 }
                 else
                 {
-                    MessageBox.Show($"クリップボードにコピーしました:\n{translatedText}", "通知", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show($"Copied to clipboard:\n{translatedText}", "Notification", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
 
                 InputText = string.Empty;
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"送信エラー: {ex.Message}", "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"Send error: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
         private void SelectRegion()
         {
-            // ゲームプロセスを取得
+            // Get game process
             var gameProcess = _processService.FindMonsterHunterProcess();
             if (gameProcess == null)
             {
                 MessageBox.Show(
-                    "MonsterHunterWilds.exeが見つかりません。\n先にゲームプロセスを検出してください。",
-                    "エラー",
+                    "MonsterHunterWilds.exe not found.\nPlease detect the game process first.",
+                    "Error",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
                 return;
@@ -557,12 +557,12 @@ namespace MHWildsChat.ViewModels
 
             var selector = new RegionSelectorWindow(gameProcess);
             
-            // ウィンドウを最小化してゲーム画面を見やすくする
+            // Minimize window to make game screen easier to see
             var mainWindow = Application.Current.MainWindow;
             var previousState = mainWindow.WindowState;
             mainWindow.WindowState = WindowState.Minimized;
 
-            // 少し待ってから領域選択ウィンドウを表示
+            // Wait a bit before showing region selection window
             Task.Delay(500).ContinueWith(_ =>
             {
                 Application.Current.Dispatcher.Invoke(() =>
@@ -574,20 +574,20 @@ namespace MHWildsChat.ViewModels
                         CaptureWidth = selector.SelectedWidth;
                         CaptureHeight = selector.SelectedHeight;
 
-                        // 領域設定を保存
+                        // Save region settings
                         SaveCaptureSettings();
 
-                        // オーバーレイウィンドウの位置も更新
+                        // Update overlay window position
                         UpdateOverlayPosition();
 
                         MessageBox.Show(
-                            $"領域を設定しました:\nX: {CaptureX}, Y: {CaptureY}\n幅: {CaptureWidth}, 高さ: {CaptureHeight}",
-                            "領域選択完了",
+                            $"Region set:\nX: {CaptureX}, Y: {CaptureY}\nWidth: {CaptureWidth}, Height: {CaptureHeight}",
+                            "Region Selection Complete",
                             MessageBoxButton.OK,
                             MessageBoxImage.Information);
                     }
 
-                    // メインウィンドウを元に戻す
+                    // Restore main window
                     mainWindow.WindowState = previousState;
                     mainWindow.Activate();
                 });
@@ -625,10 +625,10 @@ namespace MHWildsChat.ViewModels
                         _overlayWindow.Width = rect.Right - rect.Left;
                         _overlayWindow.Height = rect.Bottom - rect.Top;
 
-                        // キャプチャ領域をオーバーレイに設定（スクリーン座標として渡す）
+                        // Set capture region to overlay (pass as screen coordinates)
                         _overlayWindow.SetCaptureRegion(CaptureX, CaptureY, CaptureWidth, CaptureHeight);
 
-                        // 位置設定後に表示
+                        // Show after setting position
                         if (!_overlayWindow.IsVisible)
                         {
                             _overlayWindow.Show();
@@ -638,7 +638,7 @@ namespace MHWildsChat.ViewModels
             }
         }
 
-        // 音声録音メソッド
+        // Voice recording methods
         private bool CanStartVoiceRecording()
         {
             return !IsRecording && !string.IsNullOrWhiteSpace(OpenAiApiKey);
@@ -653,36 +653,36 @@ namespace MHWildsChat.ViewModels
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"録音開始エラー: {ex.Message}", "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"Recording start error: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
         /// <summary>
-        /// 連続録音モードを開始
+        /// Start continuous recording mode
         /// </summary>
         private void StartContinuousRecording()
         {
-            System.Diagnostics.Debug.WriteLine("連続録音モード開始");
+            System.Diagnostics.Debug.WriteLine("Starting continuous recording mode");
             
             if (string.IsNullOrWhiteSpace(OpenAiApiKey))
             {
-                MessageBox.Show("APIキーが設定されていません", "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show("API key is not set", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 IsContinuousMode = false;
                 return;
             }
 
-            // 最初の録音を開始
+            // Start first recording
             StartVoiceRecording();
         }
 
         /// <summary>
-        /// 連続録音モードを停止
+        /// Stop continuous recording mode
         /// </summary>
         private void StopContinuousRecording()
         {
-            System.Diagnostics.Debug.WriteLine("連続録音モード停止");
+            System.Diagnostics.Debug.WriteLine("Stopping continuous recording mode");
             
-            // 録音中の場合はキャンセル
+            // Cancel recording if in progress
             if (IsRecording)
             {
                 _audioTranscriptionService.CancelRecording();
@@ -696,28 +696,28 @@ namespace MHWildsChat.ViewModels
             {
                 IsRecording = false;
                 
-                // 録音を停止して音声認識・翻訳
+                // Stop recording and perform speech recognition/translation
                 var (originalText, translatedText) = await _audioTranscriptionService.StopRecordingAndTranscribeAsync(
                     VoiceInputLanguage, 
                     VoiceTargetLanguage);
 
                 if (string.IsNullOrWhiteSpace(translatedText))
                 {
-                    MessageBox.Show("音声が認識できませんでした", "情報", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show("Voice could not be recognized", "Information", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
 
-                // ゲーム内チャットに送信
+                // Send to in-game chat
                 SendTranscribedTextAsync(originalText, translatedText);
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"音声認識エラー: {ex.Message}", "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"Speech recognition error: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
         /// <summary>
-        /// 自動停止時の音声認識完了イベントハンドラ
+        /// Event handler for auto-transcription completion
         /// </summary>
         private async void OnAutoTranscriptionCompleted(object? sender, (string OriginalText, string TranslatedText) result)
         {
@@ -727,25 +727,25 @@ namespace MHWildsChat.ViewModels
                 {
                     IsRecording = false;
                     
-                    // 結果が空でない場合のみ送信
+                    // Send only if result is not empty
                     if (!string.IsNullOrEmpty(result.TranslatedText))
                     {
                         SendTranscribedTextAsync(result.OriginalText, result.TranslatedText);
                     }
                     
-                    // 連続モードが有効な場合は、次の録音を開始
+                    // Start next recording if continuous mode is enabled
                     if (IsContinuousMode)
                     {
-                        System.Diagnostics.Debug.WriteLine("連続モード: 次の録音を開始");
-                        await Task.Delay(500); // 少し待ってから次の録音を開始
+                        System.Diagnostics.Debug.WriteLine("Continuous mode: Starting next recording");
+                        await Task.Delay(500); // Wait a bit before starting next recording
                         StartVoiceRecording();
                     }
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show($"自動送信エラー: {ex.Message}", "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show($"Auto send error: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
                     
-                    // エラーが発生した場合は連続モードを停止
+                    // Stop continuous mode if error occurs
                     if (IsContinuousMode)
                     {
                         IsContinuousMode = false;
@@ -755,37 +755,37 @@ namespace MHWildsChat.ViewModels
         }
 
         /// <summary>
-        /// 音声認識されたテキストをゲーム内チャットに送信
+        /// Send transcribed text to in-game chat
         /// </summary>
         private void SendTranscribedTextAsync(string originalText, string translatedText)
         {
-            System.Diagnostics.Debug.WriteLine($"音声入力送信開始: {translatedText}");
+            System.Diagnostics.Debug.WriteLine($"Starting voice input send: {translatedText}");
             
             try
             {
                 Clipboard.SetText(translatedText);
 
-                // オーバーレイウィンドウの左下隅に「クリップボードにコピーしました：（translatedText）」を表示する
+                // Display "Copied to clipboard: (translatedText)" at bottom-left corner of overlay window
                 if (_overlayWindow != null && _overlayWindow.IsVisible)
                 {
-                    _overlayWindow.ShowNotification($"🎤 音声入力 - クリップボードにコピーしました:\n{translatedText}");
+                    _overlayWindow.ShowNotification($"🎤 Voice input - Copied to clipboard:\n{translatedText}");
                 }
                 else
                 {
-                    MessageBox.Show($"🎤 音声入力\nクリップボードにコピーしました:\n{translatedText}", "通知", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show($"🎤 Voice input\nCopied to clipboard:\n{translatedText}", "Notification", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
                 
-                System.Diagnostics.Debug.WriteLine($"音声入力送信完了");
+                System.Diagnostics.Debug.WriteLine($"Voice input send complete");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"音声入力送信エラー: {ex.Message}");
-                MessageBox.Show($"ゲーム内チャット送信エラー: {ex.Message}", "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+                System.Diagnostics.Debug.WriteLine($"Voice input send error: {ex.Message}");
+                MessageBox.Show($"In-game chat send error: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
         /// <summary>
-        /// オーディオデバイス一覧を読み込み
+        /// Load audio device list
         /// </summary>
         private void LoadAudioDevices()
         {
@@ -799,7 +799,7 @@ namespace MHWildsChat.ViewModels
                     AvailableAudioDevices.Add(device);
                 }
 
-                // 保存されたデバイスを復元、または最初のデバイスを選択
+                // Restore saved device, or select first device
                 var settings = _settingsService.LoadSettings();
                 var savedDeviceNumber = settings.SelectedAudioDeviceNumber;
                 
@@ -813,16 +813,16 @@ namespace MHWildsChat.ViewModels
                     SelectedAudioDevice = AvailableAudioDevices[0];
                 }
 
-                System.Diagnostics.Debug.WriteLine($"オーディオデバイスを{devices.Count}個検出しました");
+                System.Diagnostics.Debug.WriteLine($"Detected {devices.Count} audio devices");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"オーディオデバイスの読み込みエラー: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"Audio device loading error: {ex.Message}");
             }
         }
     }
 
-    // モデル情報を保持するクラス
+    // Class to hold model information
     public class VisionModelInfo
     {
         public string Name { get; set; } = string.Empty;
@@ -830,7 +830,7 @@ namespace MHWildsChat.ViewModels
         public string Cost { get; set; } = string.Empty;
     }
 
-    // 言語情報を保持するクラス
+    // Class to hold language information
     public class LanguageInfo
     {
         public string Code { get; set; } = string.Empty;

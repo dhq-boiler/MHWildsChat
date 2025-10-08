@@ -49,7 +49,7 @@ namespace MHWildsChat.Services
             _targetLanguage = targetLanguage;
             _translateSameLanguage = translateSameLanguage;
 
-            // 開始時に履歴をクリア
+            // Clear history on start
             _processedMessages.Clear();
             _lastDetectedText = string.Empty;
             _lastTranslatedText = string.Empty;
@@ -81,14 +81,14 @@ namespace MHWildsChat.Services
                     string translatedText;
                     string detectedLanguage = string.Empty;
 
-                    // Vision APIで直接認識・翻訳（1回の呼び出しで両方取得）
+                    // Recognize and translate directly with Vision API (get both in one call)
                     var result = await _visionService.RecognizeAndTranslateChatAsync(bitmap, _targetLanguage, _translateSameLanguage);
                     
-                    // 空の応答は無視
+                    // Ignore empty responses
                     if (string.IsNullOrWhiteSpace(result.OriginalText) && 
                         string.IsNullOrWhiteSpace(result.TranslatedText))
                     {
-                        System.Diagnostics.Debug.WriteLine("Vision API: 新しいメッセージなし");
+                        System.Diagnostics.Debug.WriteLine("Vision API: No new messages");
                         return;
                     }
                     
@@ -96,42 +96,42 @@ namespace MHWildsChat.Services
                     translatedText = result.TranslatedText;
                     detectedLanguage = result.DetectedLanguage;
                     
-                    // translateSameLanguage=falseの場合、targetLanguageのメッセージを除外
+                    // When translateSameLanguage=false, exclude messages in targetLanguage
                     if (!_translateSameLanguage && 
                         !string.IsNullOrWhiteSpace(detectedLanguage) &&
                         detectedLanguage.Equals(_targetLanguage, StringComparison.OrdinalIgnoreCase))
                     {
-                        System.Diagnostics.Debug.WriteLine($"同言語メッセージを除外: [{detectedLanguage}] {detectedText} (translateSameLanguage={_translateSameLanguage})");
+                        System.Diagnostics.Debug.WriteLine($"Excluding same language message: [{detectedLanguage}] {detectedText} (translateSameLanguage={_translateSameLanguage})");
                         return;
                     }
                     
-                    System.Diagnostics.Debug.WriteLine($"Vision API検出: [{detectedLanguage}] [{detectedText}] -> [{translatedText}]");
+                    System.Diagnostics.Debug.WriteLine($"Vision API detected: [{detectedLanguage}] [{detectedText}] -> [{translatedText}]");
                     
-                    // 正規化（空白、改行を統一）
+                    // Normalize (unify spaces and line breaks)
                     var normalizedDetected = NormalizeText(detectedText);
                     var normalizedTranslated = NormalizeText(translatedText);
                     
-                    // 重複チェック（3つの条件で判定）
+                    // Duplicate check (judge with 3 conditions)
                     if (normalizedDetected == _lastDetectedText || 
                         normalizedTranslated == _lastTranslatedText ||
                         _processedMessages.Contains(normalizedDetected) ||
                         _processedMessages.Contains(normalizedTranslated))
                     {
-                        System.Diagnostics.Debug.WriteLine($"重複メッセージを検出: {normalizedDetected}");
+                        System.Diagnostics.Debug.WriteLine($"Duplicate message detected: {normalizedDetected}");
                         return;
                     }
 
-                    // 最後のメッセージを更新
+                    // Update last message
                     _lastDetectedText = normalizedDetected;
                     _lastTranslatedText = normalizedTranslated;
                     
-                    // 履歴に追加（最大100件まで保持）
+                    // Add to history (keep maximum 100 items)
                     _processedMessages.Add(normalizedDetected);
                     _processedMessages.Add(normalizedTranslated);
                     
-                    if (_processedMessages.Count > 200) // 原文と翻訳で2倍になるため200
+                    if (_processedMessages.Count > 200) // 200 because it doubles with original and translation
                     {
-                        // 古いメッセージを削除（簡易的にクリア）
+                        // Remove old messages (simple clear)
                         var tempMessages = _processedMessages.Skip(100).ToHashSet();
                         _processedMessages = tempMessages;
                     }
@@ -149,13 +149,13 @@ namespace MHWildsChat.Services
                         IsFromGame = true
                     };
 
-                    System.Diagnostics.Debug.WriteLine($"新しいチャット検出: [{chatMessage.DetectedLanguage}] 位置=({result.TextX},{result.TextY}) [{chatMessage.OriginalText}] -> [{chatMessage.TranslatedText}]");
+                    System.Diagnostics.Debug.WriteLine($"New chat detected: [{chatMessage.DetectedLanguage}] position=({result.TextX},{result.TextY}) [{chatMessage.OriginalText}] -> [{chatMessage.TranslatedText}]");
                     ChatDetected?.Invoke(this, chatMessage);
                 }
             }
             catch (Exception ex)
             {
-                // ログ出力など
+                // Log output, etc.
                 System.Diagnostics.Debug.WriteLine($"Chat monitor error: {ex.Message}");
             }
         }
@@ -165,12 +165,12 @@ namespace MHWildsChat.Services
             if (string.IsNullOrWhiteSpace(text))
                 return string.Empty;
             
-            // 空白、改行を統一して正規化
+            // Normalize by unifying spaces and line breaks
             return text
                 .Replace("\r\n", "\n")
                 .Replace("\r", "\n")
                 .Trim()
-                .ToLowerInvariant(); // 大文字小文字を無視
+                .ToLowerInvariant(); // Ignore case
         }
     }
 }
