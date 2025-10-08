@@ -1,8 +1,7 @@
+using OpenAI.Chat;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
-using OpenAI.Chat;
-using System.ClientModel;
 
 namespace MHWildsChat.Services
 {
@@ -27,7 +26,6 @@ namespace MHWildsChat.Services
         private ChatClient? _client;
         private string _model = "gpt-4o-mini"; // Default changed to gpt-4o-mini (about 1/17 the cost)
 
-        // �f�t�H���g�� gpt-4o-mini �ɕύX�i��17����1�̃R�X�g�j
         public void Initialize(string apiKey, string model = "gpt-4o-mini")
         {
             _client = new ChatClient(model, apiKey);
@@ -59,7 +57,7 @@ namespace MHWildsChat.Services
 
                 System.Diagnostics.Debug.WriteLine($"Translation Instruction: {translationInstruction}");
 
-                // Vision API�Ńe�L�X�g��F���E�|��
+                // Recognize and translate text with Vision API
                 var messages = new List<ChatMessage>
                 {
                     new SystemChatMessage($@"You are a specialized multilingual chat message translator for Monster Hunter Wilds game.
@@ -76,7 +74,7 @@ TASK:
 CRITICAL RULES:
 - Extract ONLY PLAYER chat messages (messages from actual players)
 - IGNORE system messages like: skill activations, item notifications, quest notifications, etc.
-- IGNORE messages containing: �X�L��, ����, ���ʂ��؂�, �Z�[��, �⋋��, �^�[�Q�b�g, �B��, �H��, �N�G�X�g, ��, �Q���ҋ@, �~1, ���, etc.
+- IGNORE messages containing: スキル, 発動, 効果が切れ, セール, 補給所, ターゲット, 達成, 食事, クエスト, 受注, 参加待機, ×1, 上鱗, etc.
 - Extract ONLY the most recent/latest PLAYER chat message
 - Ignore older messages that may be visible in the screenshot
 - Do NOT process the same message multiple times
@@ -97,8 +95,6 @@ POSITION MEASUREMENT:
 - width: approximate width of the text (0.0 to 1.0)
 - height: approximate height of the text (typically 0.03 to 0.1)
 - IMPORTANT: If text appears on the right side of the image, x should be a HIGH value (e.g., 0.6-0.9), NOT a low value
-- �p�[�Z���e�[�W���s�N�Z���ɕϊ�
-- TextX�ATextY�ATextWidth�ATextHeight�͂��ꂼ��摜�̕��ƍ����Ɋ�Â��Čv�Z�����
 
 OUTPUT FORMAT (STRICT JSON):
 {{
