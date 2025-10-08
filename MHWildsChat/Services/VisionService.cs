@@ -73,8 +73,16 @@ TASK:
 
 CRITICAL RULES:
 - Extract ONLY PLAYER chat messages (messages from actual players)
-- IGNORE system messages like: skill activations, item notifications, quest notifications, etc.
-- IGNORE messages containing: スキル, 発動, 効果が切れ, セール, 補給所, ターゲット, 達成, 食事, クエスト, 受注, 参加待機, ×1, 上鱗, etc.
+- IGNORE ALL system-generated messages regardless of language, including:
+  * Skill activations and deactivations (e.g., ""Skill activated"", ""スキル発動"", ""Effect ended"", ""効果が切れ"")
+  * Item notifications and acquisition messages (e.g., ""×1"", ""obtained"", ""入手"")
+  * Quest notifications (e.g., ""Quest accepted"", ""クエスト受注"", ""Quest completed"", ""達成"")
+  * Target/monster notifications (e.g., ""Target sighted"", ""ターゲット発見"")
+  * Supply/shop notifications (e.g., ""Supply post"", ""補給所"", ""Sale"", ""セール"")
+  * Food/meal notifications (e.g., ""Meal effect"", ""食事効果"")
+  * Party/session notifications (e.g., ""Waiting for players"", ""参加待機"")
+  * Material/item names with quantities (e.g., ""Scale ×1"", ""上鱗×1"")
+  * Any automated game notifications or UI messages
 - Extract ONLY the most recent/latest PLAYER chat message
 - Ignore older messages that may be visible in the screenshot
 - Do NOT process the same message multiple times
