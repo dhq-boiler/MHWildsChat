@@ -25,17 +25,22 @@ namespace MHWildsChat.Services
     public class OpenAiVisionService : IVisionService
     {
         private ChatClient? _client;
+        private string _model = "gpt-4o-mini"; // Default changed to gpt-4o-mini (about 1/17 the cost)
 
         // デフォルトを gpt-4o-mini に変更（約17分の1のコスト）
         public void Initialize(string apiKey, string model = "gpt-4o-mini")
         {
-            _client = new ChatClient(model, new ApiKeyCredential(apiKey));
+            _client = new ChatClient(model, apiKey);
+            _model = model;
         }
 
         public async Task<ChatRecognitionResult> RecognizeAndTranslateChatAsync(Bitmap image, string targetLanguage = "Japanese", bool translateSameLanguage = false)
         {
             if (_client == null)
                 throw new InvalidOperationException("Vision service not initialized");
+
+            if (image == null)
+                return new ChatRecognitionResult();
 
             try
             {
