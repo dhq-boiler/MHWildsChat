@@ -36,6 +36,7 @@ namespace MHWildsChat.ViewModels
         private bool _showOverlay = false; // オーバーレイ表示ON/OFF
         private ChatOverlayWindow? _overlayWindow;
         private bool _isRecording = false; // 音声録音中かどうか
+        private bool _isContinuousMode = false; // 連続録音モードかどうか
         private string _voiceInputLanguage = "Japanese"; // 音声入力の言語
         private string _voiceTargetLanguage = "English"; // 音声翻訳先の言語
         private AudioDeviceInfo? _selectedAudioDevice; // 選択されたオーディオデバイス
@@ -214,6 +215,27 @@ namespace MHWildsChat.ViewModels
         {
             get => _isRecording;
             set => SetProperty(ref _isRecording, value);
+        }
+
+        public bool IsContinuousMode
+        {
+            get => _isContinuousMode;
+            set
+            {
+                if (SetProperty(ref _isContinuousMode, value))
+                {
+                    if (value)
+                    {
+                        // 連続モード開始
+                        StartContinuousRecording();
+                    }
+                    else
+                    {
+                        // 連続モード停止
+                        StopContinuousRecording();
+                    }
+                }
+            }
         }
 
         public string VoiceInputLanguage
@@ -635,6 +657,39 @@ namespace MHWildsChat.ViewModels
             }
         }
 
+        /// <summary>
+        /// 連続録音モードを開始
+        /// </summary>
+        private void StartContinuousRecording()
+        {
+            System.Diagnostics.Debug.WriteLine("連続録音モード開始");
+            
+            if (string.IsNullOrWhiteSpace(OpenAiApiKey))
+            {
+                MessageBox.Show("APIキーが設定されていません", "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+                IsContinuousMode = false;
+                return;
+            }
+
+            // 最初の録音を開始
+            StartVoiceRecording();
+        }
+
+        /// <summary>
+        /// 連続録音モードを停止
+        /// </summary>
+        private void StopContinuousRecording()
+        {
+            System.Diagnostics.Debug.WriteLine("連続録音モード停止");
+            
+            // 録音中の場合はキャンセル
+            if (IsRecording)
+            {
+                _audioTranscriptionService.CancelRecording();
+                IsRecording = false;
+            }
+        }
+
         private async void StopVoiceRecording()
         {
             try
@@ -653,7 +708,7 @@ namespace MHWildsChat.ViewModels
                 }
 
                 // ゲーム内チャットに送信
-                await SendTranscribedTextAsync(originalText, translatedText);
+                SendTranscribedTextAsync(originalText, translatedText);
             }
             catch (Exception ex)
             {
@@ -671,11 +726,30 @@ namespace MHWildsChat.ViewModels
                 try
                 {
                     IsRecording = false;
-                    await SendTranscribedTextAsync(result.OriginalText, result.TranslatedText);
+                    
+                    // 結果が空でない場合のみ送信
+                    if (!string.IsNullOrEmpty(result.TranslatedText))
+                    {
+                        SendTranscribedTextAsync(result.OriginalText, result.TranslatedText);
+                    }
+                    
+                    // 連続モードが有効な場合は、次の録音を開始
+                    if (IsContinuousMode)
+                    {
+                        System.Diagnostics.Debug.WriteLine("連続モード: 次の録音を開始");
+                        await Task.Delay(500); // 少し待ってから次の録音を開始
+                        StartVoiceRecording();
+                    }
                 }
                 catch (Exception ex)
                 {
                     MessageBox.Show($"自動送信エラー: {ex.Message}", "エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+                    
+                    // エラーが発生した場合は連続モードを停止
+                    if (IsContinuousMode)
+                    {
+                        IsContinuousMode = false;
+                    }
                 }
             });
         }
@@ -683,7 +757,7 @@ namespace MHWildsChat.ViewModels
         /// <summary>
         /// 音声認識されたテキストをゲーム内チャットに送信
         /// </summary>
-        private async Task SendTranscribedTextAsync(string originalText, string translatedText)
+        private void SendTranscribedTextAsync(string originalText, string translatedText)
         {
             System.Diagnostics.Debug.WriteLine($"音声入力送信開始: {translatedText}");
             

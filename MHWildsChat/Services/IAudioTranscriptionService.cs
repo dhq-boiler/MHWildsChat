@@ -26,6 +26,11 @@ namespace MHWildsChat.Services
         Task<(string OriginalText, string TranslatedText)> StopRecordingAndTranscribeAsync(string sourceLanguage, string targetLanguage);
 
         /// <summary>
+        /// 録音をキャンセルする（送信せずに停止）
+        /// </summary>
+        void CancelRecording();
+
+        /// <summary>
         /// 録音中かどうか
         /// </summary>
         bool IsRecording { get; }

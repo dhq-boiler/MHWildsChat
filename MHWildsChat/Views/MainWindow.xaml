@@ -518,12 +518,38 @@
 
                         <!--  録音ボタン  -->
                         <Grid Grid.Row="2">
-                            <Button
+                            <ToggleButton
                                 Height="40"
-                                Background="#FF4CAF50"
-                                Command="{Binding StartVoiceRecordingCommand}"
-                                FontWeight="Bold"
-                                Foreground="White">
+                                IsChecked="{Binding IsContinuousMode}"
+                                ToolTip="連続録音モード: ONにすると録音→送信を繰り返します">
+                                <ToggleButton.Style>
+                                    <Style TargetType="ToggleButton">
+                                        <Setter Property="Background" Value="#FF4CAF50" />
+                                        <Setter Property="Foreground" Value="White" />
+                                        <Setter Property="FontWeight" Value="Bold" />
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ToggleButton">
+                                                    <Border Background="{TemplateBinding Background}" 
+                                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                                            BorderThickness="1"
+                                                            CornerRadius="3">
+                                                        <ContentPresenter HorizontalAlignment="Center" 
+                                                                        VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsChecked" Value="True">
+                                                            <Setter Property="Background" Value="#FFE53935" />
+                                                        </Trigger>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Opacity" Value="0.8" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ToggleButton.Style>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                     <TextBlock
                                         VerticalAlignment="Center"
@@ -532,17 +558,27 @@
                                     <TextBlock VerticalAlignment="Center">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
-                                                <Setter Property="Text" Value="録音開始（話して2秒無音で自動送信）" />
+                                                <Setter Property="Text" Value="連続録音モード OFF（クリックでON）" />
                                                 <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsRecording}" Value="True">
-                                                        <Setter Property="Text" Value="● 録音中... （話し終えて2秒待つと自動送信）" />
+                                                    <DataTrigger Binding="{Binding IsContinuousMode}" Value="True">
+                                                        <Setter Property="Text">
+                                                            <Setter.Value>
+                                                                <MultiBinding StringFormat="{}● 連続録音モード ON {0}">
+                                                                    <Binding Path="IsRecording">
+                                                                        <Binding.Converter>
+                                                                            <local:BoolToRecordingStatusConverter />
+                                                                        </Binding.Converter>
+                                                                    </Binding>
+                                                                </MultiBinding>
+                                                            </Setter.Value>
+                                                        </Setter>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
                                 </StackPanel>
-                            </Button>
+                            </ToggleButton>
                         </Grid>
                     </Grid>
                 </GroupBox>
