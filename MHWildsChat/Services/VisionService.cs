@@ -10,11 +10,11 @@ namespace MHWildsChat.Services
     {
         public string OriginalText { get; set; } = string.Empty;
         public string TranslatedText { get; set; } = string.Empty;
-        public string DetectedLanguage { get; set; } = string.Empty; // ŒŸo‚³‚ê‚½Œ¾Œê
-        public int TextX { get; set; } = 0; // ƒeƒLƒXƒg‚ÌXÀ•Wi‘Š‘Îj
-        public int TextY { get; set; } = 0; // ƒeƒLƒXƒg‚ÌYÀ•Wi‘Š‘Îj
-        public int TextWidth { get; set; } = 0; // ƒeƒLƒXƒg‚Ì•
-        public int TextHeight { get; set; } = 0; // ƒeƒLƒXƒg‚Ì‚‚³
+        public string DetectedLanguage { get; set; } = string.Empty; // Detected language
+        public int TextX { get; set; } = 0; // Text X coordinate (relative)
+        public int TextY { get; set; } = 0; // Text Y coordinate (relative)
+        public int TextWidth { get; set; } = 0; // Text width
+        public int TextHeight { get; set; } = 0; // Text height
     }
 
     public interface IVisionService
@@ -27,7 +27,7 @@ namespace MHWildsChat.Services
         private ChatClient? _client;
         private string _model = "gpt-4o-mini"; // Default changed to gpt-4o-mini (about 1/17 the cost)
 
-        // ƒfƒtƒHƒ‹ƒg‚ğ gpt-4o-mini ‚É•ÏXi–ñ17•ª‚Ì1‚ÌƒRƒXƒgj
+        // ï¿½fï¿½tï¿½Hï¿½ï¿½ï¿½gï¿½ï¿½ gpt-4o-mini ï¿½É•ÏXï¿½iï¿½ï¿½17ï¿½ï¿½ï¿½ï¿½1ï¿½ÌƒRï¿½Xï¿½gï¿½j
         public void Initialize(string apiKey, string model = "gpt-4o-mini")
         {
             _client = new ChatClient(model, apiKey);
@@ -44,11 +44,11 @@ namespace MHWildsChat.Services
 
             try
             {
-                System.Diagnostics.Debug.WriteLine($"=== Vision APIŒÄ‚Ño‚µ ===");
+                System.Diagnostics.Debug.WriteLine($"=== Vision API call ===");
                 System.Diagnostics.Debug.WriteLine($"targetLanguage: {targetLanguage}");
                 System.Diagnostics.Debug.WriteLine($"translateSameLanguage: {translateSameLanguage}");
 
-                // Bitmap‚ğBase64ƒGƒ“ƒR[ƒh
+                // Encode Bitmap to Base64
                 using var memoryStream = new MemoryStream();
                 image.Save(memoryStream, ImageFormat.Png);
                 byte[] imageBytes = memoryStream.ToArray();
@@ -59,7 +59,7 @@ namespace MHWildsChat.Services
 
                 System.Diagnostics.Debug.WriteLine($"Translation Instruction: {translationInstruction}");
 
-                // Vision API‚ÅƒeƒLƒXƒg‚ğ”F¯E–|–ó
+                // Vision APIï¿½Åƒeï¿½Lï¿½Xï¿½gï¿½ï¿½Fï¿½ï¿½ï¿½Eï¿½|ï¿½ï¿½
                 var messages = new List<ChatMessage>
                 {
                     new SystemChatMessage($@"You are a specialized multilingual chat message translator for Monster Hunter Wilds game.
@@ -76,7 +76,7 @@ TASK:
 CRITICAL RULES:
 - Extract ONLY PLAYER chat messages (messages from actual players)
 - IGNORE system messages like: skill activations, item notifications, quest notifications, etc.
-- IGNORE messages containing: ƒXƒLƒ‹, ”­“®, Œø‰Ê‚ªØ‚ê, ƒZ[ƒ‹, •â‹‹Š, ƒ^[ƒQƒbƒg, ’B¬, H–, ƒNƒGƒXƒg, ó’, Q‰Á‘Ò‹@, ~1, ã—Ø, etc.
+- IGNORE messages containing: ï¿½Xï¿½Lï¿½ï¿½, ï¿½ï¿½ï¿½ï¿½, ï¿½ï¿½ï¿½Ê‚ï¿½ï¿½Ø‚ï¿½, ï¿½Zï¿½[ï¿½ï¿½, ï¿½â‹‹ï¿½ï¿½, ï¿½^ï¿½[ï¿½Qï¿½bï¿½g, ï¿½Bï¿½ï¿½, ï¿½Hï¿½ï¿½, ï¿½Nï¿½Gï¿½Xï¿½g, ï¿½ï¿½, ï¿½Qï¿½ï¿½ï¿½Ò‹@, ï¿½~1, ï¿½ï¿½ï¿½, etc.
 - Extract ONLY the most recent/latest PLAYER chat message
 - Ignore older messages that may be visible in the screenshot
 - Do NOT process the same message multiple times
@@ -97,8 +97,8 @@ POSITION MEASUREMENT:
 - width: approximate width of the text (0.0 to 1.0)
 - height: approximate height of the text (typically 0.03 to 0.1)
 - IMPORTANT: If text appears on the right side of the image, x should be a HIGH value (e.g., 0.6-0.9), NOT a low value
-- ƒp[ƒZƒ“ƒe[ƒW‚ğƒsƒNƒZƒ‹‚É•ÏŠ·
-- TextXATextYATextWidthATextHeight‚Í‚»‚ê‚¼‚ê‰æ‘œ‚Ì•‚Æ‚‚³‚ÉŠî‚Ã‚¢‚ÄŒvZ‚³‚ê‚é
+- ï¿½pï¿½[ï¿½Zï¿½ï¿½ï¿½eï¿½[ï¿½Wï¿½ï¿½ï¿½sï¿½Nï¿½Zï¿½ï¿½ï¿½É•ÏŠï¿½
+- TextXï¿½ATextYï¿½ATextWidthï¿½ATextHeightï¿½Í‚ï¿½ï¿½ê‚¼ï¿½ï¿½æ‘œï¿½Ì•ï¿½ï¿½Æï¿½ï¿½ï¿½ï¿½ÉŠï¿½Ã‚ï¿½ï¿½ÄŒvï¿½Zï¿½ï¿½ï¿½ï¿½ï¿½
 
 OUTPUT FORMAT (STRICT JSON):
 {{
@@ -134,7 +134,7 @@ If no PLAYER chat message is detected, OR if the message should be ignored, retu
                 var response = await _client.CompleteChatAsync(messages);
                 var jsonResponse = response.Value.Content[0].Text.Trim();
                 
-                // JSON‚©‚ç’Šo
+                // Extract from JSON
                 return ParseJsonResponse(jsonResponse, image.Width, image.Height);
             }
             catch (Exception ex)
@@ -148,7 +148,7 @@ If no PLAYER chat message is detected, OR if the message should be ignored, retu
         {
             try
             {
-                // JSONƒuƒƒbƒN‚Ìƒ}[ƒJ[‚ğíœ
+                // Remove JSON block markers
                 jsonResponse = jsonResponse
                     .Replace("```json", "")
                     .Replace("```", "")
@@ -156,7 +156,7 @@ If no PLAYER chat message is detected, OR if the message should be ignored, retu
 
                 System.Diagnostics.Debug.WriteLine($"Vision API Response: {jsonResponse}");
 
-                // System.Text.Json‚Å‰ğÍ
+                // Parse with System.Text.Json
                 var jsonDoc = System.Text.Json.JsonDocument.Parse(jsonResponse);
                 var root = jsonDoc.RootElement;
 
@@ -164,13 +164,13 @@ If no PLAYER chat message is detected, OR if the message should be ignored, retu
                 var translated = root.GetProperty("translated").GetString() ?? string.Empty;
                 var detectedLanguage = string.Empty;
                 
-                // detectedLanguageƒtƒB[ƒ‹ƒh‚ª‚ ‚ê‚Îæ“¾
+                // Get detectedLanguage field if exists
                 if (root.TryGetProperty("detectedLanguage", out var langElement))
                 {
                     detectedLanguage = langElement.GetString() ?? string.Empty;
                 }
 
-                // ˆÊ’uî•ñ‚ğæ“¾
+                // Get position information
                 int textX = 0, textY = 0, textWidth = 0, textHeight = 0;
                 if (root.TryGetProperty("position", out var posElement))
                 {
@@ -179,22 +179,22 @@ If no PLAYER chat message is detected, OR if the message should be ignored, retu
                     var width = posElement.GetProperty("width").GetDouble();
                     var height = posElement.GetProperty("height").GetDouble();
 
-                    System.Diagnostics.Debug.WriteLine($"ˆÊ’uî•ñ(ƒp[ƒZƒ“ƒg): x={x}, y={y}, width={width}, height={height}");
+                    System.Diagnostics.Debug.WriteLine($"Position info (percentage): x={x}, y={y}, width={width}, height={height}");
 
-                    // ƒp[ƒZƒ“ƒe[ƒW‚ğƒsƒNƒZƒ‹‚É•ÏŠ·
+                    // Convert percentage to pixels
                     textX = (int)(x * imageWidth);
                     textY = (int)(y * imageHeight);
                     textWidth = (int)(width * imageWidth);
                     textHeight = (int)(height * imageHeight);
 
-                    System.Diagnostics.Debug.WriteLine($"ˆÊ’uî•ñ(ƒsƒNƒZƒ‹): TextX={textX}, TextY={textY}, TextWidth={textWidth}, TextHeight={textHeight} (‰æ‘œƒTƒCƒY: {imageWidth}x{imageHeight})");
+                    System.Diagnostics.Debug.WriteLine($"Position info (pixels): TextX={textX}, TextY={textY}, TextWidth={textWidth}, TextHeight={textHeight} (image size: {imageWidth}x{imageHeight})");
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine("Œx: ˆÊ’uî•ñ‚ªŠÜ‚Ü‚ê‚Ä‚¢‚Ü‚¹‚ñ");
+                    System.Diagnostics.Debug.WriteLine("Warning: Position information not included");
                 }
 
-                // ‹ó‚Ì‰“š‚âuno new messagev‚È‚Ç‚ğœŠO
+                // Exclude empty responses or "no new message", etc.
                 if (string.IsNullOrWhiteSpace(original) || 
                     original.Contains("no new", StringComparison.OrdinalIgnoreCase) ||
                     original.Contains("no message", StringComparison.OrdinalIgnoreCase))
